@@ -1,68 +1,111 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
+import { useLanguage } from "../context/LanguageContext";
 
-const videos = [
-  {
-    titulo: "Nuestro primer video",
-    descripcion:
-      "Aquí aparecerá el primer video de nuestros recuerdos cuando lo subamos.",
-  },
-  {
-    titulo: "Viajes juntos",
-    descripcion:
-      "En esta sección guardaremos los videos de todos los lugares que conozcamos.",
-  },
-  {
-    titulo: "Momentos especiales",
-    descripcion:
-      "Cada sonrisa, cada abrazo y cada aventura tendrá un lugar aquí para que podamos recordarlos siempre.",
-  },
-];
+type Video = {
+  id: string;
+  url: string;
+  public_id: string;
+};
 
 export default function Videos() {
+  const { t } = useLanguage();
+
+  const [videos, setVideos] = useState<Video[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function loadVideos() {
+      try {
+        const res = await fetch("/api/videos");
+        const data = await res.json();
+        setVideos(data);
+      } catch (error) {
+        console.error(error);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadVideos();
+  }, []);
+
   return (
     <section
       id="videos"
-      className="max-w-6xl mx-auto px-6 py-24"
+      className="relative py-28"
     >
-      <motion.h2
-        initial={{ opacity: 0, y: 40 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        className="text-center text-5xl font-bold mb-16"
-      >
-        🎥 Nuestros Videos
-      </motion.h2>
+      <div className="absolute inset-0 bg-gradient-to-b from-transparent via-pink-500/5 to-transparent" />
 
-      <div className="grid gap-8 md:grid-cols-3">
-        {videos.map((video, index) => (
-          <motion.div
-            key={index}
-            initial={{ opacity: 0, y: 40 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ delay: index * 0.15 }}
-            className="rounded-3xl border border-pink-500/30 bg-slate-900/80 p-8 shadow-lg"
-          >
-            <div className="flex h-48 items-center justify-center rounded-2xl border-2 border-dashed border-pink-500/40 bg-slate-800 text-6xl">
-              🎬
-            </div>
+      <div className="relative mx-auto max-w-7xl px-6">
 
-            <h3 className="mt-6 text-2xl font-bold text-white">
-              {video.titulo}
-            </h3>
+        <motion.div
+          initial={{ opacity: 0, y: -25 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          className="mb-16 text-center"
+        >
+          <span className="rounded-full border border-pink-500/30 bg-pink-500/10 px-5 py-2 text-sm font-bold uppercase tracking-[0.35em] text-pink-300">
+            Memories
+          </span>
 
-            <p className="mt-4 leading-7 text-gray-300">
-              {video.descripcion}
+          <h2 className="mt-6 text-4xl font-black text-white md:text-6xl">
+            {t.videos}
+          </h2>
+
+          <div className="mx-auto mt-6 h-1 w-32 rounded-full bg-gradient-to-r from-pink-500 to-rose-400" />
+        </motion.div>
+
+        {loading ? (
+          <div className="flex justify-center py-20">
+            <div className="h-12 w-12 animate-spin rounded-full border-4 border-pink-500 border-t-transparent" />
+          </div>
+        ) : videos.length === 0 ? (
+          <div className="rounded-3xl border border-white/10 bg-white/5 p-12 text-center backdrop-blur-xl">
+            <p className="text-lg text-gray-300">
+              Todavía no hay videos.
             </p>
-          </motion.div>
-        ))}
-      </div>
+          </div>
+        ) : (
+          <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
+            {videos.map((video, index) => (
+              <motion.div
+                key={video.id}
+                initial={{ opacity: 0, y: 25 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                whileHover={{
+                  y: -8,
+                }}
+                transition={{ duration: 0.3 }}
+                className="overflow-hidden rounded-3xl border border-white/10 bg-white/5 shadow-xl backdrop-blur-xl"
+              >
+                <video
+                  controls
+                  playsInline
+                  preload="metadata"
+                  className="aspect-video w-full bg-black"
+                >
+                  <source src={video.url} />
+                </video>
 
-      <p className="mt-12 text-center text-gray-400 italic">
-        Muy pronto este espacio estará lleno de nuestros mejores recuerdos en video.
-      </p>
+                <div className="flex items-center justify-between border-t border-white/10 px-5 py-4">
+                  <span className="font-semibold text-white">
+                    Video #{index + 1}
+                  </span>
+
+                  <span className="rounded-full bg-pink-500/20 px-3 py-1 text-xs font-semibold text-pink-300">
+                    ▶ Video
+                  </span>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        )}
+
+      </div>
     </section>
   );
 }

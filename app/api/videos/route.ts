@@ -11,17 +11,40 @@ export async function GET() {
 
     const videos = result.resources.map((video: any) => ({
       id: video.asset_id,
-      url: video.secure_url,
       public_id: video.public_id,
+
+      url: video.secure_url,
+
+      width: video.width,
+      height: video.height,
+      duration: video.duration,
+      format: video.format,
+      bytes: video.bytes,
+
+      created_at: video.created_at,
+
+      // Preparado para la FASE 7
+      title: "",
+      place: "",
+      date: "",
+      description: "",
     }));
 
-    return NextResponse.json(videos);
+    return NextResponse.json(videos, {
+      headers: {
+        "Cache-Control": "public, max-age=60",
+      },
+    });
   } catch (error) {
-    console.error(error);
+    console.error("Cloudinary Videos:", error);
 
     return NextResponse.json(
-      { error: "No se pudieron obtener los videos." },
-      { status: 500 }
+      {
+        error: "No se pudieron cargar los videos.",
+      },
+      {
+        status: 500,
+      }
     );
   }
 }

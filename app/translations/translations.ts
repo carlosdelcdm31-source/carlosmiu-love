@@ -162,7 +162,7 @@ export const translations: Record<"es" | "en" | "vi", Translation> = {
     heroSubtitle: "Nuestra historia de amor",
 
     // Welcome
-    welcomeTitle: "Bienvenida Miu",
+    welcomeTitle: "Bienvenido ",
 
     welcomeText:
       "Este pequeño lugar fue creado para guardar\nnuestros recuerdos, fotografías, videos y\nmomentos más especiales.\n\nEspero que cada vez que entres aquí,\nrecuerdes cuánto significas para mí.",
@@ -333,7 +333,7 @@ backHome: "Volver al inicio",
     heroSubtitle: "Our Love Story",
 
     // Welcome
-    welcomeTitle: "Welcome Miu",
+    welcomeTitle: "Welcome ",
 
     welcomeText:
       "This little place was created to keep our memories, photos, videos and the most beautiful moments we have shared together.\n\nI hope that every time you visit, you remember how much you mean to me and how deeply I love you.",
@@ -504,12 +504,12 @@ backHome: "Back to Home",
     heroSubtitle: "Câu chuyện tình yêu của chúng ta",
 
     // Welcome
-    welcomeTitle: "Chào mừng Miu",
+    welcomeTitle: "Chào mừng ",
 
     welcomeText:
       "Nơi nhỏ bé này được tạo ra để lưu giữ những kỷ niệm, hình ảnh, video và những khoảnh khắc đẹp nhất của chúng ta.\n\nAnh hy vọng mỗi lần em ghé thăm nơi này, em sẽ nhớ rằng em quan trọng với anh đến nhường nào và anh yêu em nhiều biết bao.",
 
-    welcomeButton: "Vào thôi ❤️",
+    welcomeButton: "Vào ❤️",
 
     // Story
     storyTitle: "Câu chuyện của chúng ta",

@@ -17,14 +17,14 @@ import LanguageSwitcher from "./components/LanguageSwitcher";
 export default function Home() {
   return (
     <main className="relative min-h-screen overflow-x-hidden bg-slate-950 text-white">
-      {/* Fondo */}
+      {/* Animaciones de fondo */}
       <Particles />
       <FloatingHearts />
 
-      {/* Bienvenida */}
+      {/* Pantalla de bienvenida */}
       <WelcomeModal />
 
-      {/* Barra superior */}
+      {/* Navegación */}
       <Navbar />
 
       {/* Selector de idioma */}
@@ -32,26 +32,36 @@ export default function Home() {
         <LanguageSwitcher />
       </div>
 
-      {/* Música */}
+      {/* Reproductor de música */}
       <MusicPlayer />
 
-      {/* Contenido */}
+      {/* ---------- Contenido principal ---------- */}
+
+      {/* Hero */}
       <Hero />
 
+      {/* Nuestra historia */}
       <Story />
 
+      {/* Galería de fotos */}
       <Gallery />
 
+      {/* Carta de amor */}
       <LoveLetter />
 
+      {/* Libro de recuerdos */}
       <MemoryBook />
 
+      {/* Galería de videos */}
       <Videos />
 
+      {/* Cuenta regresiva */}
       <Countdown />
 
+      {/* Mensaje final */}
       <FinalMessage />
 
+      {/* Pie de página */}
       <Footer />
     </main>
   );
