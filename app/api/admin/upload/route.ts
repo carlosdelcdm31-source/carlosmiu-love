@@ -11,16 +11,15 @@ const ADMIN_EMAILS = new Set([
   "0310nguyenthuy1@gmail.com",
 ]);
 
-const ALLOWED_FORMATS: Record<string, Set<string>> = {
-  image: new Set(["jpg", "jpeg", "png", "webp", "gif", "avif"]),
-  video: new Set([
-    "mp4", "mov", "webm", "m4v", "avi",
-    "mkv", "mpeg", "mpg", "3gp", "ogv",
-  ]),
-  audio: new Set(["mp3", "m4a", "wav", "aac", "ogg"]),
+const ALLOWED_FORMATS = {
+  image: ["jpg", "jpeg", "png", "webp", "gif", "avif"],
+  video: ["mp4", "mov", "webm", "m4v", "avi", "mkv", "mpeg", "mpg", "3gp", "ogv"],
+  audio: ["mp3", "m4a", "wav", "aac", "ogg"],
 };
 
-async function verifyAdmin(request: Request): Promise<boolean> {
+const COLLECTIONS = ["Queen", "King", "Queen-King"];
+
+async function verifyAdmin(request: Request) {
   const authorization = request.headers.get("authorization") || "";
   const match = authorization.match(/^Bearer\s+(.+)$/i);
 
@@ -31,8 +30,7 @@ async function verifyAdmin(request: Request): Promise<boolean> {
     const email = decoded.email?.trim().toLowerCase() || "";
 
     return ADMIN_EMAILS.has(email);
-  } catch (error) {
-    console.error("Admin token verification error:", error);
+  } catch {
     return false;
   }
 }
@@ -48,39 +46,31 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
 
-    const collection = body?.collection;
-    const mediaType = body?.mediaType;
-    const extension = String(body?.extension || "").toLowerCase();
+    const collection = body.collection;
+    const mediaType = body.mediaType;
+    const extension = String(body.extension || "").toLowerCase();
 
-    if (!["Queen", "King", "Queen-King"].includes(collection)) {
+    if (!COLLECTIONS.includes(collection)) {
       return NextResponse.json(
-        {
-          success: false,
-          error: "El álbum seleccionado no es válido.",
-        },
+        { success: false, error: "El álbum seleccionado no es válido." },
         { status: 400 }
       );
     }
 
     if (
-      typeof mediaType !== "string" ||
-      !["image", "video", "audio"].includes(mediaType)
+      mediaType !== "image" &&
+      mediaType !== "video" &&
+      mediaType !== "audio"
     ) {
       return NextResponse.json(
-        {
-          success: false,
-          error: "El tipo de archivo no es válido.",
-        },
+        { success: false, error: "Tipo de archivo no válido." },
         { status: 400 }
       );
     }
 
-    if (!ALLOWED_FORMATS[mediaType].has(extension)) {
+    if (!ALLOWED_FORMATS[mediaType].includes(extension)) {
       return NextResponse.json(
-        {
-          success: false,
-          error: "Formato de archivo no compatible.",
-        },
+        { success: false, error: "Formato de archivo no compatible." },
         { status: 400 }
       );
     }
@@ -88,23 +78,16 @@ export async function POST(request: Request) {
     const cloudinary = getCloudinary();
     const config = cloudinary.config();
 
-    const apiKey =
-      process.env.CLOUDINARY_API_KEY ||
-      process.env.CLAVE_API_DE_CLOUDINARY;
-
-    const apiSecret = process.env.CLOUDINARY_API_SECRET;
-    const cloudName = config.cloud_name;
-
-    if (!cloudName || !apiKey || !apiSecret) {
-      throw new Error(
-        "Faltan las variables de entorno de Cloudinary en Vercel."
-      );
+    if (!config.cloud_name || !config.api_key || !config.api_secret) {
+      throw new Error("Faltan las credenciales de Cloudinary.");
     }
 
     const timestamp = Math.floor(Date.now() / 1000);
 
-    const paramsToSign = {
-      folder: collection,
+    const folder = collection;
+
+    const parameters = {
+      folder,
       timestamp,
       use_filename: true,
       unique_filename: true,
@@ -112,19 +95,22 @@ export async function POST(request: Request) {
     };
 
     const signature = cloudinary.utils.api_sign_request(
-      paramsToSign,
-      apiSecret
+      parameters,
+      config.api_secret
     );
+
+    // Cloudinary utiliza resource_type "video" también para archivos de audio.
+    const resourceType = mediaType === "image" ? "image" : "video";
 
     return NextResponse.json(
       {
         success: true,
-        cloudName,
-        apiKey,
+        apiKey: config.api_key,
+        cloudName: config.cloud_name,
         timestamp,
-        folder: collection,
-        resourceType: mediaType === "image" ? "image" : "video",
+        folder,
         signature,
+        resourceType,
       },
       {
         headers: {
@@ -133,7 +119,7 @@ export async function POST(request: Request) {
       }
     );
   } catch (error) {
-    console.error("Admin upload signature error:", error);
+    console.error("Cloudinary signature error:", error);
 
     return NextResponse.json(
       {
