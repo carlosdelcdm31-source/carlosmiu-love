@@ -2,7 +2,6 @@
 import { NextResponse } from "next/server";
 import { getCloudinary } from "@/lib/cloudinary";
 import { adminAuth } from "@/lib/firebase-admin";
-import { Readable } from "node:stream";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,10 +11,16 @@ const ADMIN_EMAILS = new Set([
   "0310nguyenthuy1@gmail.com",
 ]);
 
-const AUDIO_FORMATS = new Set(["mp3", "m4a", "wav", "aac", "ogg"]);
-const MAX_FILE_SIZE = 50 * 1024 * 1024;
+const ALLOWED_FORMATS: Record<string, Set<string>> = {
+  image: new Set(["jpg", "jpeg", "png", "webp", "gif", "avif"]),
+  video: new Set([
+    "mp4", "mov", "webm", "m4v", "avi",
+    "mkv", "mpeg", "mpg", "3gp", "ogv",
+  ]),
+  audio: new Set(["mp3", "m4a", "wav", "aac", "ogg"]),
+};
 
-async function verifyAdmin(request: Request) {
+async function verifyAdmin(request: Request): Promise<boolean> {
   const authorization = request.headers.get("authorization") || "";
   const match = authorization.match(/^Bearer\s+(.+)$/i);
 
@@ -24,39 +29,12 @@ async function verifyAdmin(request: Request) {
   try {
     const decoded = await adminAuth.verifyIdToken(match[1]);
     const email = decoded.email?.trim().toLowerCase() || "";
+
     return ADMIN_EMAILS.has(email);
-  } catch {
+  } catch (error) {
+    console.error("Admin token verification error:", error);
     return false;
   }
-}
-
-function uploadBuffer(
-  cloudinary: ReturnType<typeof getCloudinary>,
-  buffer: Buffer,
-  folder: string,
-  format: string
-): Promise<any> {
-  return new Promise((resolve, reject) => {
-    const stream = cloudinary.uploader.upload_stream(
-      {
-        resource_type: "video",
-        folder,
-        format,
-        use_filename: true,
-        unique_filename: true,
-        overwrite: false,
-      },
-      (error, result) => {
-        if (error || !result) {
-          reject(error || new Error("Cloudinary no devolvió el archivo."));
-        } else {
-          resolve(result);
-        }
-      }
-    );
-
-    Readable.from(buffer).pipe(stream);
-  });
 }
 
 export async function POST(request: Request) {
@@ -68,81 +46,94 @@ export async function POST(request: Request) {
   }
 
   try {
-    const formData = await request.formData();
-    const file = formData.get("file");
-    const collection = formData.get("collection");
+    const body = await request.json();
 
-    if (!(file instanceof File)) {
-      return NextResponse.json(
-        { success: false, error: "No se recibió ningún archivo." },
-        { status: 400 }
-      );
-    }
+    const collection = body?.collection;
+    const mediaType = body?.mediaType;
+    const extension = String(body?.extension || "").toLowerCase();
 
-    if (
-      collection !== "Queen" &&
-      collection !== "King" &&
-      collection !== "Queen-King"
-    ) {
-      return NextResponse.json(
-        { success: false, error: "El álbum seleccionado no es válido." },
-        { status: 400 }
-      );
-    }
-
-    const extension = file.name.split(".").pop()?.toLowerCase() || "";
-
-    if (!AUDIO_FORMATS.has(extension)) {
+    if (!["Queen", "King", "Queen-King"].includes(collection)) {
       return NextResponse.json(
         {
           success: false,
-          error: "Formato no compatible. Usa MP3, M4A, WAV, AAC u OGG.",
+          error: "El álbum seleccionado no es válido.",
         },
         { status: 400 }
       );
     }
 
-    if (file.size === 0 || file.size > MAX_FILE_SIZE) {
+    if (
+      typeof mediaType !== "string" ||
+      !["image", "video", "audio"].includes(mediaType)
+    ) {
       return NextResponse.json(
         {
           success: false,
-          error: "El archivo está vacío o supera el límite de 50 MB.",
+          error: "El tipo de archivo no es válido.",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (!ALLOWED_FORMATS[mediaType].has(extension)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Formato de archivo no compatible.",
         },
         { status: 400 }
       );
     }
 
     const cloudinary = getCloudinary();
-    const buffer = Buffer.from(await file.arrayBuffer());
+    const config = cloudinary.config();
 
-    const result = await uploadBuffer(
-      cloudinary,
-      buffer,
-      collection,
-      extension
+    const apiKey =
+      process.env.CLOUDINARY_API_KEY ||
+      process.env.CLAVE_API_DE_CLOUDINARY;
+
+    const apiSecret = process.env.CLOUDINARY_API_SECRET;
+    const cloudName = config.cloud_name;
+
+    if (!cloudName || !apiKey || !apiSecret) {
+      throw new Error(
+        "Faltan las variables de entorno de Cloudinary en Vercel."
+      );
+    }
+
+    const timestamp = Math.floor(Date.now() / 1000);
+
+    const paramsToSign = {
+      folder: collection,
+      timestamp,
+      use_filename: true,
+      unique_filename: true,
+      overwrite: false,
+    };
+
+    const signature = cloudinary.utils.api_sign_request(
+      paramsToSign,
+      apiSecret
     );
 
     return NextResponse.json(
       {
         success: true,
-        media: {
-          id: result.asset_id,
-          public_id: result.public_id,
-          name: file.name,
-          url: result.secure_url,
-          resource_type: "audio",
-          format: result.format,
-          duration: result.duration,
-          bytes: result.bytes,
-          created_at: result.created_at,
-          folder: result.asset_folder || collection,
-          collection,
-        },
+        cloudName,
+        apiKey,
+        timestamp,
+        folder: collection,
+        resourceType: mediaType === "image" ? "image" : "video",
+        signature,
       },
-      { headers: { "Cache-Control": "no-store" } }
+      {
+        headers: {
+          "Cache-Control": "no-store",
+        },
+      }
     );
   } catch (error) {
-    console.error("Admin audio upload error:", error);
+    console.error("Admin upload signature error:", error);
 
     return NextResponse.json(
       {
@@ -150,7 +141,7 @@ export async function POST(request: Request) {
         error:
           error instanceof Error
             ? error.message
-            : "No se pudo subir el audio.",
+            : "No se pudo preparar la subida.",
       },
       { status: 500 }
     );
