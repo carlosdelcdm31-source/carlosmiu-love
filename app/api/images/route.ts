@@ -9,12 +9,21 @@ export async function GET() {
     const result = await cloudinary.search
       .expression("resource_type:image")
       .sort_by("created_at", "desc")
-      .max_results(100)
+      .max_results(500)
       .execute();
 
     const images = result.resources.map((image: any) => {
-      const parts = image.public_id.split("/");
-      const folder = parts.length > 1 ? parts[0] : "Unsorted";
+      const folder = String(image.public_id || "").split("/")[0];
+
+      let collection = "Queen & King";
+
+      if (folder === "Queen") {
+        collection = "Queen";
+      } else if (folder === "King") {
+        collection = "King";
+      } else if (folder === "Queen-King" || folder === "Queen & King") {
+        collection = "Queen & King";
+      }
 
       return {
         id: image.asset_id,
@@ -25,7 +34,7 @@ export async function GET() {
         format: image.format,
         bytes: image.bytes,
         created_at: image.created_at,
-        collection: folder,
+        collection,
       };
     });
 
