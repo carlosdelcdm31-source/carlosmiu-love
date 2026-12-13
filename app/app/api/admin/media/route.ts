@@ -1,5 +1,3 @@
-@@ -1,168 +0,0 @@
-
 import { NextResponse } from "next/server";
 import { getCloudinary } from "@/lib/cloudinary";
 
