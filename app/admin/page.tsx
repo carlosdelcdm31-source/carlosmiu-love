@@ -38,9 +38,6 @@ const translations = {
     logout: "Cerrar sesión",
     loggingOut: "Saliendo...",
     collections: "Nuestras colecciones",
-    queen: "Queen",
-    king: "King",
-    couple: "Queen & King",
     queenDesc: "Colección de Miu",
     kingDesc: "Colección de Carlos",
     coupleDesc: "Nuestra colección juntos",
@@ -58,38 +55,34 @@ const translations = {
     available: "Disponible",
     completed: "Completado",
     progress: "Progreso de subida",
-    success: "Archivo(s) subido(s) correctamente.",
+    success: "Archivos subidos correctamente.",
     error: "No se pudo completar la subida.",
-    imageError: "Error al subir las fotografías. Comprueba Cloudinary.",
-    videoError: "Error al subir los vídeos. Comprueba Cloudinary.",
+    imageError: "Error al subir fotografías. Comprueba Cloudinary.",
+    videoError: "Error al subir vídeos. Comprueba Cloudinary.",
     private: "Acceso privado",
     space: "Espacio privado",
     footer: "Un lugar para guardar nuestra historia.",
     language: "Idioma",
-    files: "archivo(s)",
   },
   vi: {
     dashboard: "Bảng quản trị",
     welcome: "Những kỷ niệm, câu chuyện của chúng ta. ❤️",
-    description: "Chào mừng đến với trung tâm quản trị Carlos & Miu Love.",
+    description: "Chào mừng đến với Carlos & Miu Love.",
     session: "Đã đăng nhập",
     logout: "Đăng xuất",
     loggingOut: "Đang đăng xuất...",
     collections: "Bộ sưu tập",
-    queen: "Queen",
-    king: "King",
-    couple: "Queen & King",
     queenDesc: "Bộ sưu tập của Miu",
     kingDesc: "Bộ sưu tập của Carlos",
-    coupleDesc: "Bộ sưu tập chung của chúng ta",
+    coupleDesc: "Bộ sưu tập chung",
     library: "Thư viện đa phương tiện",
     manage: "Quản lý nội dung",
     choose: "Chọn nơi bạn muốn lưu tệp.",
     destination: "Lưu vào bộ sưu tập",
     photos: "Hình ảnh",
     videos: "Video",
-    photoDesc: "Lưu hình ảnh chuyến đi, lễ kỷ niệm và kỷ niệm.",
-    videoDesc: "Lưu giữ video và những khoảnh khắc đặc biệt.",
+    photoDesc: "Lưu hình ảnh chuyến đi và kỷ niệm.",
+    videoDesc: "Lưu giữ video và khoảnh khắc đặc biệt.",
     selectPhoto: "Chọn hình ảnh",
     selectVideo: "Chọn video",
     uploading: "Đang tải tệp lên...",
@@ -98,25 +91,21 @@ const translations = {
     progress: "Tiến trình tải lên",
     success: "Tải tệp lên thành công.",
     error: "Không thể tải tệp lên.",
-    imageError: "Lỗi tải hình ảnh. Hãy kiểm tra Cloudinary.",
-    videoError: "Lỗi tải video. Hãy kiểm tra Cloudinary.",
+    imageError: "Lỗi tải hình ảnh. Kiểm tra Cloudinary.",
+    videoError: "Lỗi tải video. Kiểm tra Cloudinary.",
     private: "Truy cập riêng tư",
     space: "Không gian riêng tư",
     footer: "Nơi lưu giữ câu chuyện của chúng ta.",
     language: "Ngôn ngữ",
-    files: "tệp",
   },
   en: {
     dashboard: "Administration panel",
     welcome: "Our memories, our story. ❤️",
-    description: "Welcome to the Carlos & Miu Love administration center.",
+    description: "Welcome to Carlos & Miu Love.",
     session: "Signed in",
     logout: "Sign out",
     loggingOut: "Signing out...",
     collections: "Our collections",
-    queen: "Queen",
-    king: "King",
-    couple: "Queen & King",
     queenDesc: "Miu's collection",
     kingDesc: "Carlos's collection",
     coupleDesc: "Our collection together",
@@ -126,7 +115,7 @@ const translations = {
     destination: "Save to this collection",
     photos: "Photos",
     videos: "Videos",
-    photoDesc: "Save pictures from trips, celebrations and memories.",
+    photoDesc: "Save pictures from trips and celebrations.",
     videoDesc: "Keep your videos and special moments.",
     selectPhoto: "Select photos",
     selectVideo: "Select videos",
@@ -134,7 +123,7 @@ const translations = {
     available: "Available",
     completed: "Completed",
     progress: "Upload progress",
-    success: "File(s) uploaded successfully.",
+    success: "Files uploaded successfully.",
     error: "The upload could not be completed.",
     imageError: "Photo upload failed. Check Cloudinary.",
     videoError: "Video upload failed. Check Cloudinary.",
@@ -142,14 +131,12 @@ const translations = {
     space: "Private space",
     footer: "A place to keep our story.",
     language: "Language",
-    files: "file(s)",
   },
 };
 
 export default function AdminPage() {
   const { language, setLanguage } = useLanguage();
   const router = useRouter();
-
   const t = translations[language as Language] || translations.es;
 
   const photoInputRef = useRef<HTMLInputElement>(null);
@@ -169,12 +156,6 @@ export default function AdminPage() {
 
   const account = auth.currentUser?.email || "Cuenta autorizada";
 
-  const collectionFolder = {
-    Queen: "Queen",
-    King: "King",
-    "Queen-King": "Queen-King",
-  }[collection];
-
   async function uploadFiles(
     files: FileList | null,
     type: "image" | "video"
@@ -182,15 +163,12 @@ export default function AdminPage() {
     if (!files || files.length === 0) return;
 
     const selectedFiles = Array.from(files);
+    const destination = collection;
 
-    const setLoading =
-      type === "image" ? setLoadingPhoto : setLoadingVideo;
-    const setProgress =
-      type === "image" ? setPhotoProgress : setVideoProgress;
-    const setState =
-      type === "image" ? setPhotoState : setVideoState;
-    const setUrl =
-      type === "image" ? setImageUrl : setVideoUrl;
+    const setLoading = type === "image" ? setLoadingPhoto : setLoadingVideo;
+    const setProgress = type === "image" ? setPhotoProgress : setVideoProgress;
+    const setState = type === "image" ? setPhotoState : setVideoState;
+    const setUrl = type === "image" ? setImageUrl : setVideoUrl;
 
     setLoading(true);
     setState("uploading");
@@ -199,12 +177,11 @@ export default function AdminPage() {
 
     try {
       for (let i = 0; i < selectedFiles.length; i++) {
-        const file = selectedFiles[i];
         const data = new FormData();
 
-        data.append("file", file);
+        data.append("file", selectedFiles[i]);
         data.append("upload_preset", "carlosmiu");
-        data.append("folder", collectionFolder);
+        data.append("folder", destination);
 
         const response = await fetch(
           `https://api.cloudinary.com/v1_1/fyosvefc/${type}/upload`,
@@ -216,7 +193,7 @@ export default function AdminPage() {
 
         if (!response.ok) {
           const details = await response.text();
-          console.error("Cloudinary error:", details);
+          console.error("Cloudinary:", details);
           throw new Error("Upload failed");
         }
 
@@ -230,7 +207,7 @@ export default function AdminPage() {
 
       setState("success");
       setUploadMessage(
-        `${selectedFiles.length} ${t.files}: ${t.success}`
+        `${selectedFiles.length} archivo(s): ${t.success}`
       );
     } catch (error) {
       console.error(error);
@@ -246,7 +223,6 @@ export default function AdminPage() {
 
   async function handleLogout() {
     setLoggingOut(true);
-
     try {
       await signOut(auth);
       router.replace("/admin/login");
@@ -285,7 +261,6 @@ export default function AdminPage() {
               <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-pink-500/15 text-pink-400">
                 {icon}
               </div>
-
               <h3 className="text-xl font-bold text-white">{title}</h3>
               <p className="mt-2 text-sm leading-6 text-gray-400">
                 {description}
@@ -320,7 +295,6 @@ export default function AdminPage() {
                 <span>{t.progress}</span>
                 <span>{progress}%</span>
               </div>
-
               <div className="h-2 overflow-hidden rounded-full bg-white/10">
                 <div
                   className="h-full rounded-full bg-gradient-to-r from-pink-500 to-rose-400 transition-all duration-300"
@@ -395,15 +369,9 @@ export default function AdminPage() {
                 {t.collections}
               </p>
               <div className="space-y-4 text-gray-400">
-                <div className="flex items-center gap-3">
-                  <Crown size={19} /> Queen
-                </div>
-                <div className="flex items-center gap-3">
-                  <UserRound size={19} /> King
-                </div>
-                <div className="flex items-center gap-3">
-                  <Users size={19} /> Queen & King
-                </div>
+                <div className="flex items-center gap-3"><Crown size={19} /> Queen</div>
+                <div className="flex items-center gap-3"><UserRound size={19} /> King</div>
+                <div className="flex items-center gap-3"><Users size={19} /> Queen & King</div>
               </div>
             </div>
 
@@ -478,6 +446,7 @@ export default function AdminPage() {
                 <p className="text-xs font-bold uppercase tracking-[0.2em] text-pink-400">
                   {t.collections}
                 </p>
+
                 <div className="mt-5 grid gap-4 sm:grid-cols-3">
                   <button
                     onClick={() => setCollection("Queen")}
