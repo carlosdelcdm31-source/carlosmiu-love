@@ -29,7 +29,6 @@ async function verifyAdmin(request: Request): Promise<boolean> {
   try {
     const decoded = await adminAuth.verifyIdToken(match[1]);
     const email = decoded.email?.trim().toLowerCase() || "";
-
     return ADMIN_EMAILS.has(email);
   } catch {
     return false;
@@ -55,7 +54,6 @@ export async function POST(request: Request) {
     }
 
     const data = body as Record<string, unknown>;
-
     const mediaTypeValue = data.mediaType;
     const collectionValue = data.collection;
     const extensionValue = data.extension;
@@ -120,20 +118,18 @@ export async function POST(request: Request) {
     const timestamp = Math.floor(Date.now() / 1000);
     const folder = collection;
 
-    const resourceType = mediaType === "image" ? "image" : "video";
-
+    // Los parámetros firmados deben coincidir con los enviados desde page.tsx.
     const signatureParameters = {
       timestamp,
       folder,
-      use_filename: true,
-      unique_filename: true,
-      overwrite: false,
     };
 
     const signature = cloudinary.utils.api_sign_request(
       signatureParameters,
       apiSecret
     );
+
+    const resourceType = mediaType === "image" ? "image" : "video";
 
     return NextResponse.json(
       {
