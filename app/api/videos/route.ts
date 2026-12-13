@@ -2,12 +2,34 @@
 import { NextResponse } from "next/server";
 import { getCloudinary } from "@/lib/cloudinary";
 
+export const dynamic = "force-dynamic";
+
+const VIDEO_FORMATS = [
+  "mp4",
+  "mov",
+  "webm",
+  "m4v",
+  "avi",
+  "mkv",
+  "mpeg",
+  "mpg",
+  "flv",
+  "3gp",
+  "ogv",
+];
+
 export async function GET() {
   try {
     const cloudinary = getCloudinary();
 
+    const formatExpression = VIDEO_FORMATS
+      .map((format) => `format:${format}`)
+      .join(" OR ");
+
     const result = await cloudinary.search
-      .expression("resource_type:video")
+      .expression(
+        `resource_type:video AND (${formatExpression})`
+      )
       .sort_by("created_at", "desc")
       .max_results(500)
       .execute();
@@ -62,7 +84,7 @@ export async function GET() {
     console.error("Cloudinary Videos:", error);
 
     return NextResponse.json(
-      { error: "No se pudieron cargar los videos." },
+      { error: "No se pudieron cargar los vídeos." },
       { status: 500 }
     );
   }
