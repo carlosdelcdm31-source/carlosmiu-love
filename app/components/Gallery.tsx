@@ -4,84 +4,86 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import Image from "next/image";
+import { Heart, Crown, Images, Loader2 } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
 import Lightbox from "./Lightbox";
 
-type Collection = "Queen" | "King" | "Queen & King";
+type Collection = "Queen" | "King" | "Queen-King";
 
 type Photo = {
   id: string;
   url: string;
   public_id: string;
-  collection?: Collection;
 };
 
+const albums = [
+  { id: "Queen", label: "Queen", icon: Crown },
+  { id: "King", label: "King", icon: Crown },
+  { id: "Queen-King", label: "Queen & King", icon: Heart },
+] as const;
+
 export default function Gallery() {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
 
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedCollection, setSelectedCollection] =
-    useState<Collection>("Queen & King");
-  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
-
-  const labels = {
-    es: {
-      queen: "Queen",
-      king: "King",
-      together: "Queen & King",
-      loading: "Cargando recuerdos...",
-      empty: "Todavía no hay fotos en este álbum.",
-    },
-    en: {
-      queen: "Queen",
-      king: "King",
-      together: "Queen & King",
-      loading: "Loading memories...",
-      empty: "There are no photos in this album yet.",
-    },
-    vi: {
-      queen: "Queen",
-      king: "King",
-      together: "Queen & King",
-      loading: "Đang tải kỷ niệm...",
-      empty: "Album này chưa có hình ảnh.",
-    },
-  };
-
-  const text = labels[language] || labels.es;
+  const [activeAlbum, setActiveAlbum] =
+    useState<Collection>("Queen-King");
+  const [selectedIndex, setSelectedIndex] =
+    useState<number | null>(null);
 
   useEffect(() => {
+    let active = true;
+
     async function loadPhotos() {
       try {
-        const response = await fetch("/api/images");
-        if (!response.ok) throw new Error("Error loading photos");
+        const response = await fetch("/api/images", {
+          cache: "no-store",
+        });
+
+        if (!response.ok) {
+          throw new Error("No se pudieron cargar las fotos");
+        }
 
         const data = await response.json();
-        setPhotos(Array.isArray(data) ? data : []);
+
+        if (active && Array.isArray(data)) {
+          setPhotos(data);
+        }
       } catch (error) {
-        console.error("Error loading gallery:", error);
+        console.error(error);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
 
     loadPhotos();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const filteredPhotos = useMemo(
-    () =>
-      photos.filter(
-        (photo) => photo.collection === selectedCollection
-      ),
-    [photos, selectedCollection]
-  );
+  const filteredPhotos = useMemo(() => {
+    return photos.filter((photo) => {
+      const folder = photo.public_id?.split("/")[0];
+
+      // Las fotos antiguas que no tienen carpeta se muestran
+      // en Queen & King para no hacerlas desaparecer.
+      const collection =
+        folder === "Queen" || folder === "King" || folder === "Queen-King"
+          ? folder
+          : "Queen-King";
+
+      return collection === activeAlbum;
+    });
+  }, [photos, activeAlbum]);
 
   const imageUrls = filteredPhotos.map((photo) => photo.url);
 
   useEffect(() => {
     function handleKey(event: KeyboardEvent) {
-      if (selectedIndex === null || filteredPhotos.length === 0) return;
+      if (selectedIndex === null) return;
 
       if (event.key === "Escape") setSelectedIndex(null);
 
@@ -107,10 +109,9 @@ export default function Gallery() {
     return () => window.removeEventListener("keydown", handleKey);
   }, [selectedIndex, filteredPhotos.length]);
 
-  function changeCollection(collection: Collection) {
-    setSelectedCollection(collection);
+  useEffect(() => {
     setSelectedIndex(null);
-  }
+  }, [activeAlbum]);
 
   return (
     <section id="gallery" className="relative py-28">
@@ -135,48 +136,41 @@ export default function Gallery() {
         </motion.div>
 
         <div className="mb-12 flex flex-wrap justify-center gap-3">
-          <button
-            onClick={() => changeCollection("Queen")}
-            className={`rounded-full border px-6 py-3 font-bold transition ${
-              selectedCollection === "Queen"
-                ? "border-pink-400 bg-pink-500 text-white shadow-lg shadow-pink-500/20"
-                : "border-white/20 bg-white/5 text-white hover:bg-pink-500/20"
-            }`}
-          >
-            👑 {text.queen}
-          </button>
+          {albums.map((album) => {
+            const Icon = album.icon;
+            const active = activeAlbum === album.id;
 
-          <button
-            onClick={() => changeCollection("King")}
-            className={`rounded-full border px-6 py-3 font-bold transition ${
-              selectedCollection === "King"
-                ? "border-blue-400 bg-blue-500 text-white shadow-lg shadow-blue-500/20"
-                : "border-white/20 bg-white/5 text-white hover:bg-blue-500/20"
-            }`}
-          >
-            🤴 {text.king}
-          </button>
-
-          <button
-            onClick={() => changeCollection("Queen & King")}
-            className={`rounded-full border px-6 py-3 font-bold transition ${
-              selectedCollection === "Queen & King"
-                ? "border-purple-400 bg-purple-500 text-white shadow-lg shadow-purple-500/20"
-                : "border-white/20 bg-white/5 text-white hover:bg-purple-500/20"
-            }`}
-          >
-            ❤️ {text.together}
-          </button>
+            return (
+              <button
+                key={album.id}
+                onClick={() => setActiveAlbum(album.id)}
+                className={`flex items-center gap-2 rounded-full border px-5 py-3 text-sm font-semibold transition ${
+                  active
+                    ? "border-pink-400 bg-pink-500/20 text-pink-200 shadow-lg shadow-pink-500/10"
+                    : "border-white/10 bg-white/5 text-white/60 hover:border-pink-400/40 hover:text-white"
+                }`}
+              >
+                <Icon size={17} />
+                {album.label}
+              </button>
+            );
+          })}
         </div>
 
         {loading ? (
           <div className="flex justify-center py-20">
-            <div className="h-12 w-12 animate-spin rounded-full border-4 border-pink-500 border-t-transparent" />
+            <Loader2 className="h-10 w-10 animate-spin text-pink-400" />
           </div>
         ) : filteredPhotos.length === 0 ? (
-          <p className="py-20 text-center text-lg text-white/60">
-            {text.empty}
-          </p>
+          <div className="rounded-3xl border border-white/10 bg-white/[0.03] px-5 py-16 text-center">
+            <Images className="mx-auto mb-4 text-pink-300/70" size={40} />
+            <p className="text-white/60">
+              Todavía no hay fotos en este álbum.
+            </p>
+            <p className="mt-2 text-sm text-white/35">
+              Las fotos que subas desde el panel aparecerán aquí.
+            </p>
+          </div>
         ) : (
           <motion.div
             layout
@@ -210,6 +204,12 @@ export default function Gallery() {
             ))}
           </motion.div>
         )}
+
+        {!loading && filteredPhotos.length > 0 && (
+          <p className="mt-6 text-center text-sm text-white/35">
+            {filteredPhotos.length} recuerdos
+          </p>
+        )}
       </div>
 
       <Lightbox
@@ -218,14 +218,14 @@ export default function Gallery() {
         onClose={() => setSelectedIndex(null)}
         onNext={() =>
           setSelectedIndex((current) =>
-            current === null || filteredPhotos.length === 0
+            current === null
               ? null
               : (current + 1) % filteredPhotos.length
           )
         }
         onPrev={() =>
           setSelectedIndex((current) =>
-            current === null || filteredPhotos.length === 0
+            current === null
               ? null
               : (current - 1 + filteredPhotos.length) %
                 filteredPhotos.length
