@@ -13,7 +13,8 @@ export async function GET() {
       .execute();
 
     const videos = result.resources.map((video: any) => {
-      const folder = String(video.public_id || "").split("/")[0];
+      const publicId = String(video.public_id || "");
+      const folder = publicId.split("/")[0];
 
       let collection = "Queen & King";
 
@@ -21,14 +22,27 @@ export async function GET() {
         collection = "Queen";
       } else if (folder === "King") {
         collection = "King";
-      } else if (folder === "Queen-King" || folder === "Queen & King") {
-        collection = "Queen & King";
       }
+
+      const thumbnailUrl = cloudinary.url(publicId, {
+        resource_type: "video",
+        format: "jpg",
+        secure: true,
+        transformation: [
+          { start_offset: "1" },
+          {
+            width: 900,
+            crop: "limit",
+            quality: "auto",
+          },
+        ],
+      });
 
       return {
         id: video.asset_id,
-        public_id: video.public_id,
+        public_id: publicId,
         url: video.secure_url,
+        thumbnail_url: thumbnailUrl,
         width: video.width,
         height: video.height,
         duration: video.duration,
@@ -41,7 +55,7 @@ export async function GET() {
 
     return NextResponse.json(videos, {
       headers: {
-        "Cache-Control": "public, max-age=60",
+        "Cache-Control": "no-store",
       },
     });
   } catch (error) {
