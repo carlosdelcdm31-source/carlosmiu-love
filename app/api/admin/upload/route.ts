@@ -1,4 +1,3 @@
-
 import { NextResponse } from "next/server";
 import { getCloudinary } from "@/lib/cloudinary";
 import { adminAuth } from "@/lib/firebase-admin";
@@ -118,10 +117,11 @@ export async function POST(request: Request) {
     const timestamp = Math.floor(Date.now() / 1000);
     const folder = collection;
 
-    // Los parámetros firmados deben coincidir con los enviados desde page.tsx.
     const signatureParameters = {
       timestamp,
       folder,
+      use_filename: true,
+      unique_filename: true,
     };
 
     const signature = cloudinary.utils.api_sign_request(
