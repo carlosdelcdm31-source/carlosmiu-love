@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -12,7 +13,6 @@ type Video = {
 
 export default function Videos() {
   const { t } = useLanguage();
-
   const [videos, setVideos] = useState<Video[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -20,8 +20,10 @@ export default function Videos() {
     async function loadVideos() {
       try {
         const res = await fetch("/api/videos");
+        if (!res.ok) throw new Error("Error al cargar vídeos");
+
         const data = await res.json();
-        setVideos(data);
+        setVideos(Array.isArray(data) ? data : []);
       } catch (error) {
         console.error(error);
       } finally {
@@ -32,15 +34,21 @@ export default function Videos() {
     loadVideos();
   }, []);
 
+  function getThumbnail(publicId: string) {
+    const cloudName = "fyosvefc";
+    const encodedId = publicId
+      .split("/")
+      .map(encodeURIComponent)
+      .join("/");
+
+    return `https://res.cloudinary.com/${cloudName}/video/upload/so_1,f_jpg,q_auto,w_900/${encodedId}.jpg`;
+  }
+
   return (
-    <section
-      id="videos"
-      className="relative py-28"
-    >
+    <section id="videos" className="relative py-28">
       <div className="absolute inset-0 bg-gradient-to-b from-transparent via-pink-500/5 to-transparent" />
 
       <div className="relative mx-auto max-w-7xl px-6">
-
         <motion.div
           initial={{ opacity: 0, y: -25 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -63,48 +71,50 @@ export default function Videos() {
             <div className="h-12 w-12 animate-spin rounded-full border-4 border-pink-500 border-t-transparent" />
           </div>
         ) : videos.length === 0 ? (
-          <div className="rounded-3xl border border-white/10 bg-white/5 p-12 text-center backdrop-blur-xl">
+          <div className="rounded-3xl border border-white/10 bg-white/5 p-12 text-center">
             <p className="text-lg text-gray-300">
               Todavía no hay videos.
             </p>
           </div>
         ) : (
           <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
-            {videos.map((video, index) => (
-              <motion.div
-                key={video.id}
-                initial={{ opacity: 0, y: 25 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                whileHover={{
-                  y: -8,
-                }}
-                transition={{ duration: 0.3 }}
-                className="overflow-hidden rounded-3xl border border-white/10 bg-white/5 shadow-xl backdrop-blur-xl"
-              >
-                <video
-                  controls
-                  playsInline
-                  preload="metadata"
-                  className="aspect-video w-full bg-black"
+            {videos.map((video, index) => {
+              const thumbnail = getThumbnail(video.public_id);
+
+              return (
+                <motion.div
+                  key={video.id}
+                  initial={{ opacity: 0, y: 25 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  whileHover={{ y: -8 }}
+                  transition={{ duration: 0.3 }}
+                  className="overflow-hidden rounded-3xl border border-white/10 bg-white/5 shadow-xl backdrop-blur-xl"
                 >
-                  <source src={video.url} />
-                </video>
+                  <video
+                    controls
+                    playsInline
+                    preload="none"
+                    poster={thumbnail}
+                    className="aspect-video w-full bg-black object-cover"
+                  >
+                    <source src={video.url} type="video/mp4" />
+                  </video>
 
-                <div className="flex items-center justify-between border-t border-white/10 px-5 py-4">
-                  <span className="font-semibold text-white">
-                    Video #{index + 1}
-                  </span>
+                  <div className="flex items-center justify-between border-t border-white/10 px-5 py-4">
+                    <span className="font-semibold text-white">
+                      Video #{index + 1}
+                    </span>
 
-                  <span className="rounded-full bg-pink-500/20 px-3 py-1 text-xs font-semibold text-pink-300">
-                    ▶ Video
-                  </span>
-                </div>
-              </motion.div>
-            ))}
+                    <span className="rounded-full bg-pink-500/20 px-3 py-1 text-xs font-semibold text-pink-300">
+                      ▶ Video
+                    </span>
+                  </div>
+                </motion.div>
+              );
+            })}
           </div>
         )}
-
       </div>
     </section>
   );
