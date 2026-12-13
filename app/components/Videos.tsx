@@ -20,6 +20,19 @@ const albums = [
   { id: "Queen-King", label: "Queen & King", icon: Heart },
 ] as const;
 
+function getVideoThumbnail(url: string) {
+  if (!url || !url.includes("/video/upload/")) {
+    return "";
+  }
+
+  return url
+    .replace(
+      "/video/upload/",
+      "/video/upload/so_1,f_jpg,q_auto,w_900/"
+    )
+    .replace(/\.(mp4|mov|webm|m4v)(\?.*)?$/i, ".jpg$2");
+}
+
 export default function Videos() {
   const { t } = useLanguage();
 
@@ -65,7 +78,9 @@ export default function Videos() {
       const folder = video.public_id?.split("/")[0];
 
       const collection =
-        folder === "Queen" || folder === "King" || folder === "Queen-King"
+        folder === "Queen" ||
+        folder === "King" ||
+        folder === "Queen-King"
           ? folder
           : "Queen-King";
 
@@ -123,7 +138,10 @@ export default function Videos() {
           </div>
         ) : filteredVideos.length === 0 ? (
           <div className="rounded-3xl border border-white/10 bg-white/5 p-12 text-center backdrop-blur-xl">
-            <VideoIcon className="mx-auto mb-4 text-pink-300/70" size={40} />
+            <VideoIcon
+              className="mx-auto mb-4 text-pink-300/70"
+              size={40}
+            />
             <p className="text-lg text-gray-300">
               Todavía no hay vídeos en este álbum.
             </p>
@@ -133,36 +151,41 @@ export default function Videos() {
           </div>
         ) : (
           <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
-            {filteredVideos.map((video, index) => (
-              <motion.div
-                key={video.id}
-                initial={{ opacity: 0, y: 25 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                whileHover={{ y: -8 }}
-                transition={{ duration: 0.3 }}
-                className="overflow-hidden rounded-3xl border border-white/10 bg-white/5 shadow-xl backdrop-blur-xl"
-              >
-                <video
-                  controls
-                  playsInline
-                  preload="metadata"
-                  className="aspect-video w-full bg-black"
+            {filteredVideos.map((video, index) => {
+              const thumbnail = getVideoThumbnail(video.url);
+
+              return (
+                <motion.div
+                  key={video.id}
+                  initial={{ opacity: 0, y: 25 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  whileHover={{ y: -8 }}
+                  transition={{ duration: 0.3 }}
+                  className="overflow-hidden rounded-3xl border border-white/10 bg-white/5 shadow-xl backdrop-blur-xl"
                 >
-                  <source src={video.url} />
-                </video>
+                  <video
+                    controls
+                    playsInline
+                    preload="metadata"
+                    poster={thumbnail || undefined}
+                    className="aspect-video w-full bg-black object-cover"
+                  >
+                    <source src={video.url} />
+                  </video>
 
-                <div className="flex items-center justify-between border-t border-white/10 px-5 py-4">
-                  <span className="font-semibold text-white">
-                    Video #{index + 1}
-                  </span>
+                  <div className="flex items-center justify-between border-t border-white/10 px-5 py-4">
+                    <span className="font-semibold text-white">
+                      Video #{index + 1}
+                    </span>
 
-                  <span className="rounded-full bg-pink-500/20 px-3 py-1 text-xs font-semibold text-pink-300">
-                    ▶ Video
-                  </span>
-                </div>
-              </motion.div>
-            ))}
+                    <span className="rounded-full bg-pink-500/20 px-3 py-1 text-xs font-semibold text-pink-300">
+                      ▶ Video
+                    </span>
+                  </div>
+                </motion.div>
+              );
+            })}
           </div>
         )}
 
