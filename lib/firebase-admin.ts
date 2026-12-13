@@ -1,11 +1,21 @@
+
 import "server-only";
-import { cert, getApps, initializeApp } from "firebase-admin/app";
+
+import {
+  cert,
+  getApps,
+  initializeApp,
+} from "firebase-admin/app";
+
 import { getAuth } from "firebase-admin/auth";
 
-const rawServiceAccount = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
+const rawServiceAccount =
+  process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
 
 if (!rawServiceAccount) {
-  throw new Error("Falta FIREBASE_SERVICE_ACCOUNT_KEY en las variables de entorno.");
+  throw new Error(
+    "Falta FIREBASE_SERVICE_ACCOUNT_KEY en Vercel."
+  );
 }
 
 let serviceAccount: {
@@ -17,17 +27,36 @@ let serviceAccount: {
 try {
   serviceAccount = JSON.parse(rawServiceAccount);
 } catch {
-  throw new Error("FIREBASE_SERVICE_ACCOUNT_KEY no contiene un JSON válido.");
+  throw new Error(
+    "FIREBASE_SERVICE_ACCOUNT_KEY no contiene un JSON válido."
+  );
 }
 
-const app = getApps().length
-  ? getApps()[0]
-  : initializeApp({
-      credential: cert({
-        projectId: serviceAccount.project_id,
-        clientEmail: serviceAccount.client_email,
-        privateKey: serviceAccount.private_key,
-      }),
-    });
+const privateKey = serviceAccount.private_key
+  .replace(/\\n/g, "\n")
+  .replace(/\r\n/g, "\n")
+  .trim();
+
+if (
+  !serviceAccount.project_id ||
+  !serviceAccount.client_email ||
+  !privateKey.includes("-----BEGIN PRIVATE KEY-----") ||
+  !privateKey.includes("-----END PRIVATE KEY-----")
+) {
+  throw new Error(
+    "La cuenta de servicio de Firebase está incompleta o tiene una clave privada incorrecta."
+  );
+}
+
+const app =
+  getApps().length > 0
+    ? getApps()[0]
+    : initializeApp({
+        credential: cert({
+          projectId: serviceAccount.project_id,
+          clientEmail: serviceAccount.client_email,
+          privateKey,
+        }),
+      });
 
 export const adminAuth = getAuth(app);
