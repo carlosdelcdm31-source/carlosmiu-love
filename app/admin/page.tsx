@@ -5,211 +5,211 @@ import { useRef, useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
 import {
+  Heart,
+  Crown,
   Image as ImageIcon,
   Video,
   Music,
   Upload,
   LogOut,
   Languages,
-  Crown,
-  Heart,
-  Folder,
   CheckCircle2,
   Loader2,
   X,
-  FileImage,
-  LayoutDashboard,
+  Folder,
 } from "lucide-react";
 
 import { auth } from "@/lib/firebase";
 import { useLanguage } from "../context/LanguageContext";
 import AdminGuard from "./AdminGuard";
 
-type Language = "es" | "vi" | "en";
 type Collection = "Queen" | "King" | "Queen-King";
 type MediaType = "image" | "video" | "audio";
+type Language = "es" | "vi" | "en";
 
 const CLOUD_NAME = "fyosvefc";
 const UPLOAD_PRESET = "carlosmiu";
 
-const translations = {
+const words = {
   es: {
-    dashboard: "Panel de administración",
-    subtitle: "Gestiona vuestros recuerdos en un solo lugar.",
-    albums: "Álbumes",
-    upload: "Subir archivos",
-    selectAlbum: "Selecciona el álbum de destino",
+    title: "Panel de administración",
+    subtitle: "Todos vuestros recuerdos, en un solo lugar.",
+    albums: "Selecciona un álbum",
     queen: "Queen",
     king: "King",
     together: "Queen & King",
-    queenDesc: "Los recuerdos de Miu",
-    kingDesc: "Los recuerdos de Carlos",
+    queenDesc: "Recuerdos de Miu",
+    kingDesc: "Recuerdos de Carlos",
     togetherDesc: "Nuestros recuerdos juntos",
-    chooseFiles: "Seleccionar archivos",
-    dragFiles: "Selecciona fotos, vídeos o audios",
-    formats: "Puedes seleccionar varios archivos a la vez.",
-    images: "Fotos",
+    media: "¿Qué quieres subir?",
+    photos: "Fotos",
     videos: "Vídeos",
     audios: "Audios",
-    destination: "Álbum de destino",
-    startUpload: "Subir archivos",
-    uploading: "Subiendo archivos...",
-    success: "¡Archivos subidos correctamente!",
+    choose: "Seleccionar archivos",
+    selected: "Archivos seleccionados",
+    upload: "Subir archivos",
+    uploading: "Subiendo...",
+    success: "¡Subida completada!",
     error: "No se pudieron subir algunos archivos.",
-    noFiles: "Primero selecciona uno o varios archivos.",
-    selected: "archivos seleccionados",
-    recent: "Última subida",
-    noPreview: "Todavía no has subido archivos.",
-    logout: "Cerrar sesión",
+    empty: "Todavía no has seleccionado archivos.",
+    clear: "Limpiar selección",
+    destination: "Álbum seleccionado",
     language: "Idioma",
-    ready: "Listo para subir",
-    processing: "Procesando",
-    completed: "Completado",
-    remove: "Quitar archivos",
-    note: "Los archivos se guardan en Cloudinary dentro de la carpeta del álbum elegido.",
+    logout: "Cerrar sesión",
+    note: "Puedes seleccionar varios archivos a la vez.",
   },
   vi: {
-    dashboard: "Bảng quản trị",
-    subtitle: "Quản lý những kỷ niệm của hai chúng ta tại đây.",
-    albums: "Album",
-    upload: "Tải tệp lên",
-    selectAlbum: "Chọn album muốn lưu",
+    title: "Bảng quản trị",
+    subtitle: "Tất cả kỷ niệm của chúng ta ở một nơi.",
+    albums: "Chọn album",
     queen: "Queen",
     king: "King",
     together: "Queen & King",
     queenDesc: "Kỷ niệm của Miu",
     kingDesc: "Kỷ niệm của Carlos",
     togetherDesc: "Kỷ niệm của chúng ta",
-    images: "Ảnh",
+    media: "Bạn muốn tải lên gì?",
+    photos: "Ảnh",
     videos: "Video",
     audios: "Âm thanh",
-    destination: "Album lưu trữ",
-    chooseFiles: "Chọn tệp",
-    dragFiles: "Chọn ảnh, video hoặc âm thanh",
-    formats: "Bạn có thể chọn nhiều tệp cùng lúc.",
-    startUpload: "Bắt đầu tải lên",
-    uploading: "Đang tải tệp lên...",
-    success: "Tải tệp lên thành công!",
+    choose: "Chọn tệp",
+    selected: "Tệp đã chọn",
+    upload: "Tải tệp lên",
+    uploading: "Đang tải lên...",
+    success: "Tải lên thành công!",
     error: "Không thể tải lên một số tệp.",
-    noFiles: "Vui lòng chọn ít nhất một tệp.",
-    selected: "tệp đã chọn",
-    recent: "Tệp tải lên gần nhất",
-    noPreview: "Bạn chưa tải tệp nào lên.",
-    logout: "Đăng xuất",
+    empty: "Bạn chưa chọn tệp nào.",
+    clear: "Xóa lựa chọn",
+    destination: "Album đã chọn",
     language: "Ngôn ngữ",
-    ready: "Sẵn sàng tải lên",
-    processing: "Đang xử lý",
-    completed: "Hoàn tất",
-    remove: "Xóa danh sách",
-    note: "Tệp được lưu trên Cloudinary trong thư mục album đã chọn.",
+    logout: "Đăng xuất",
+    note: "Bạn có thể chọn nhiều tệp cùng lúc.",
   },
   en: {
-    dashboard: "Admin dashboard",
-    subtitle: "Manage your memories in one place.",
-    albums: "Albums",
-    upload: "Upload files",
-    selectAlbum: "Select destination album",
+    title: "Admin dashboard",
+    subtitle: "All your memories in one place.",
+    albums: "Choose an album",
     queen: "Queen",
     king: "King",
     together: "Queen & King",
     queenDesc: "Miu's memories",
     kingDesc: "Carlos's memories",
     togetherDesc: "Our memories together",
-    images: "Photos",
+    media: "What would you like to upload?",
+    photos: "Photos",
     videos: "Videos",
     audios: "Audio",
-    destination: "Destination album",
-    chooseFiles: "Choose files",
-    dragFiles: "Select photos, videos or audio",
-    formats: "You can select multiple files at once.",
-    startUpload: "Upload files",
-    uploading: "Uploading files...",
-    success: "Files uploaded successfully!",
+    choose: "Choose files",
+    selected: "Selected files",
+    upload: "Upload files",
+    uploading: "Uploading...",
+    success: "Upload completed!",
     error: "Some files could not be uploaded.",
-    noFiles: "Please select one or more files first.",
-    selected: "files selected",
-    recent: "Latest upload",
-    noPreview: "You haven't uploaded any files yet.",
-    logout: "Log out",
+    empty: "You haven't selected any files.",
+    clear: "Clear selection",
+    destination: "Selected album",
     language: "Language",
-    ready: "Ready to upload",
-    processing: "Processing",
-    completed: "Completed",
-    remove: "Clear selection",
-    note: "Files are saved in Cloudinary inside the selected album folder.",
+    logout: "Log out",
+    note: "You can select multiple files at once.",
   },
 };
 
 function AdminContent() {
   const router = useRouter();
   const { language, setLanguage } = useLanguage();
-  const t = translations[language as Language] || translations.es;
+  const t = words[language as Language] || words.es;
 
-  const [collection, setCollection] = useState<Collection>("Queen-King");
+  const [collection, setCollection] =
+    useState<Collection>("Queen-King");
+
+  const [mediaType, setMediaType] =
+    useState<MediaType>("image");
+
   const [files, setFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [lastUpload, setLastUpload] = useState<{
-    url: string;
-    type: MediaType;
-    name: string;
-  } | null>(null);
 
-  const fileInput = useRef<HTMLInputElement>(null);
+  const imageInput = useRef<HTMLInputElement>(null);
+  const videoInput = useRef<HTMLInputElement>(null);
+  const audioInput = useRef<HTMLInputElement>(null);
 
-  const albums: {
-    id: Collection;
-    title: string;
-    description: string;
-    icon: typeof Crown;
-  }[] = [
+  const albums = [
     {
-      id: "Queen",
+      id: "Queen" as const,
       title: t.queen,
       description: t.queenDesc,
       icon: Crown,
     },
     {
-      id: "King",
+      id: "King" as const,
       title: t.king,
       description: t.kingDesc,
       icon: Crown,
     },
     {
-      id: "Queen-King",
+      id: "Queen-King" as const,
       title: t.together,
       description: t.togetherDesc,
       icon: Heart,
     },
   ];
 
-  function handleFiles(event: ChangeEvent<HTMLInputElement>) {
+  const mediaOptions = [
+    {
+      id: "image" as const,
+      title: t.photos,
+      icon: ImageIcon,
+      accept: "image/*",
+    },
+    {
+      id: "video" as const,
+      title: t.videos,
+      icon: Video,
+      accept: "video/*",
+    },
+    {
+      id: "audio" as const,
+      title: t.audios,
+      icon: Music,
+      accept: "audio/*,.mp3,.m4a,.wav,.aac,.ogg",
+    },
+  ];
+
+  function addFiles(event: ChangeEvent<HTMLInputElement>) {
     const selected = Array.from(event.target.files || []);
+
     setFiles((previous) => [...previous, ...selected]);
     setMessage("");
     setError("");
 
-    // Permite volver a seleccionar el mismo archivo.
     event.target.value = "";
   }
 
-  function removeFiles() {
-    setFiles([]);
-    setMessage("");
-    setError("");
+  function openFilePicker(type: MediaType) {
+    setMediaType(type);
+
+    if (type === "image") imageInput.current?.click();
+    if (type === "video") videoInput.current?.click();
+    if (type === "audio") audioInput.current?.click();
   }
 
-  function getMediaType(file: File): MediaType {
-    if (file.type.startsWith("video/")) return "video";
-    if (file.type.startsWith("audio/")) return "audio";
-    return "image";
+  function removeFile(index: number) {
+    setFiles((previous) => previous.filter((_, i) => i !== index));
+  }
+
+  function formatSize(bytes: number) {
+    if (bytes < 1024 * 1024) {
+      return `${(bytes / 1024).toFixed(1)} KB`;
+    }
+
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   }
 
   async function uploadFiles() {
-    if (files.length === 0) {
-      setError(t.noFiles);
+    if (!files.length) {
+      setError(t.empty);
       return;
     }
 
@@ -220,11 +220,11 @@ function AdminContent() {
 
     let completed = 0;
     let failed = 0;
-    let latest: typeof lastUpload = null;
 
     for (const file of files) {
       try {
         const formData = new FormData();
+
         formData.append("file", file);
         formData.append("upload_preset", UPLOAD_PRESET);
         formData.append("folder", collection);
@@ -241,16 +241,10 @@ function AdminContent() {
           throw new Error("Upload failed");
         }
 
-        const result = await response.json();
-
-        latest = {
-          url: result.secure_url,
-          type: getMediaType(file),
-          name: file.name,
-        };
-
+        await response.json();
         completed++;
-      } catch {
+      } catch (uploadError) {
+        console.error(uploadError);
         failed++;
       }
 
@@ -262,404 +256,320 @@ function AdminContent() {
     setUploading(false);
     setFiles([]);
 
-    if (latest) {
-      setLastUpload(latest);
-    }
-
     if (failed === 0) {
       setMessage(t.success);
     } else {
-      setError(`${t.error} (${failed})`);
+      setError(`${t.error} ${failed}`);
     }
   }
 
-  async function handleLogout() {
-    try {
-      await signOut(auth);
-      router.replace("/admin/login");
-    } catch {
-      setError("No se pudo cerrar la sesión.");
-    }
-  }
-
-  const totalSize = files.reduce((total, file) => total + file.size, 0);
-
-  function formatSize(bytes: number) {
-    if (bytes < 1024 * 1024) {
-      return `${(bytes / 1024).toFixed(1)} KB`;
-    }
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  async function logout() {
+    await signOut(auth);
+    router.replace("/admin/login");
   }
 
   return (
-    <main className="min-h-screen bg-[#09090f] text-white">
-      <div className="mx-auto flex min-h-screen max-w-[1500px]">
-        <aside className="hidden w-64 shrink-0 border-r border-white/10 bg-[#0e0e17] p-6 md:flex md:flex-col">
-          <div className="mb-12 flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-pink-500/15 text-pink-300">
-              <Heart size={23} />
+    <main className="min-h-screen bg-[#09090f] px-4 py-6 text-white sm:px-7 sm:py-9">
+      <div className="mx-auto max-w-5xl">
+
+        {/* HEADER */}
+        <header className="mb-8 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-pink-500/15 text-pink-300">
+              <Heart size={25} />
             </div>
+
             <div>
-              <p className="font-semibold tracking-wide">Carlos & Miu</p>
-              <p className="text-xs text-white/40">Private memories</p>
+              <p className="text-lg font-bold">Carlos & Miu</p>
+              <p className="text-xs text-white/40">
+                Private memories
+              </p>
             </div>
           </div>
 
-          <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-white/35">
-            {t.dashboard}
-          </p>
+          <div className="flex items-center gap-2">
+            <Languages size={17} className="text-white/50" />
 
-          <div className="flex items-center gap-3 rounded-xl bg-pink-500/10 px-4 py-3 text-pink-200">
-            <LayoutDashboard size={18} />
-            <span className="text-sm">{t.dashboard}</span>
-          </div>
+            <select
+              value={language}
+              onChange={(event) =>
+                setLanguage(event.target.value as Language)
+              }
+              className="max-w-[115px] rounded-xl border border-white/10 bg-[#171722] px-2 py-2.5 text-sm text-white outline-none"
+              aria-label={t.language}
+            >
+              <option value="es">Español</option>
+              <option value="vi">Tiếng Việt</option>
+              <option value="en">English</option>
+            </select>
 
-          <div className="mt-8">
-            <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-white/35">
-              {t.albums}
-            </p>
-            <div className="space-y-2">
-              {albums.map((album) => {
-                const Icon = album.icon;
-                return (
-                  <button
-                    key={album.id}
-                    onClick={() => setCollection(album.id)}
-                    className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm transition ${
-                      collection === album.id
-                        ? "bg-white/10 text-white"
-                        : "text-white/50 hover:bg-white/5 hover:text-white"
-                    }`}
-                  >
-                    <Icon size={17} />
-                    {album.title}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="mt-auto border-t border-white/10 pt-5">
             <button
-              onClick={handleLogout}
-              className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm text-white/50 transition hover:bg-red-500/10 hover:text-red-300"
+              onClick={logout}
+              className="rounded-xl border border-white/10 p-2.5 text-white/60 hover:bg-white/10"
+              aria-label={t.logout}
             >
               <LogOut size={18} />
-              {t.logout}
             </button>
           </div>
-        </aside>
+        </header>
 
-        <section className="min-w-0 flex-1 p-4 sm:p-7 lg:p-10">
-          <header className="mb-9 flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <div className="mb-2 flex items-center gap-2 text-sm text-pink-300">
-                <Heart size={15} />
-                Carlos & Miu Love
-              </div>
-              <h1 className="text-2xl font-semibold sm:text-3xl">
-                {t.dashboard}
-              </h1>
-              <p className="mt-2 text-sm text-white/45">{t.subtitle}</p>
-            </div>
+        {/* TITLE */}
+        <section className="mb-8">
+          <p className="mb-2 text-sm font-medium text-pink-300">
+            LOVE ADMINISTRATION
+          </p>
 
-            <div className="flex items-center gap-2">
-              <Languages size={17} className="text-white/50" />
-              <select
-                value={language}
-                onChange={(event) =>
-                  setLanguage(event.target.value as Language)
-                }
-                className="rounded-xl border border-white/10 bg-[#171722] px-3 py-2.5 text-sm text-white outline-none"
-                aria-label={t.language}
-              >
-                <option value="es">Español</option>
-                <option value="vi">Tiếng Việt</option>
-                <option value="en">English</option>
-              </select>
+          <h1 className="text-2xl font-bold sm:text-3xl">
+            {t.title}
+          </h1>
 
-              <button
-                onClick={handleLogout}
-                className="rounded-xl border border-white/10 p-2.5 text-white/60 hover:bg-white/10 md:hidden"
-                aria-label={t.logout}
-              >
-                <LogOut size={18} />
-              </button>
-            </div>
-          </header>
+          <p className="mt-2 text-sm text-white/45">
+            {t.subtitle}
+          </p>
+        </section>
 
-          <div className="mb-9">
-            <div className="mb-4 flex items-center gap-2">
-              <Folder size={18} className="text-pink-300" />
-              <h2 className="font-semibold">{t.albums}</h2>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {albums.map((album) => {
-                const Icon = album.icon;
-                const active = collection === album.id;
-
-                return (
-                  <button
-                    key={album.id}
-                    onClick={() => setCollection(album.id)}
-                    className={`rounded-2xl border p-5 text-left transition ${
-                      active
-                        ? "border-pink-400/50 bg-pink-500/10"
-                        : "border-white/10 bg-white/[0.03] hover:border-white/25"
-                    }`}
-                  >
-                    <div className="mb-5 flex items-center justify-between">
-                      <div
-                        className={`flex h-11 w-11 items-center justify-center rounded-xl ${
-                          active
-                            ? "bg-pink-500/20 text-pink-200"
-                            : "bg-white/10 text-white/60"
-                        }`}
-                      >
-                        <Icon size={21} />
-                      </div>
-                      {active && (
-                        <CheckCircle2
-                          size={19}
-                          className="text-pink-300"
-                        />
-                      )}
-                    </div>
-                    <h3 className="text-lg font-semibold">{album.title}</h3>
-                    <p className="mt-1 text-sm text-white/45">
-                      {album.description}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
+        {/* ALBUMS */}
+        <section className="mb-8">
+          <div className="mb-4 flex items-center gap-2">
+            <Folder size={18} className="text-pink-300" />
+            <h2 className="font-semibold">{t.albums}</h2>
           </div>
 
-          <div className="rounded-3xl border border-white/10 bg-[#11111b] p-5 sm:p-7">
-            <div className="mb-6">
-              <div className="mb-2 flex items-center gap-2 text-pink-300">
-                <Upload size={19} />
-                <span className="text-sm font-medium">{t.upload}</span>
-              </div>
-              <h2 className="text-xl font-semibold">{t.selectAlbum}</h2>
-              <p className="mt-2 text-sm text-white/45">
-                {t.note}
-              </p>
-            </div>
+          <div className="grid grid-cols-3 gap-2 sm:gap-4">
+            {albums.map((album) => {
+              const Icon = album.icon;
+              const active = collection === album.id;
 
-            <label className="mb-5 block text-sm text-white/65">
-              {t.destination}
-              <select
-                value={collection}
-                onChange={(event) =>
-                  setCollection(event.target.value as Collection)
-                }
-                className="mt-2 w-full rounded-xl border border-white/10 bg-[#1a1a27] px-4 py-3 text-white outline-none focus:border-pink-400/60"
-              >
-                <option value="Queen">Queen</option>
-                <option value="King">King</option>
-                <option value="Queen-King">Queen & King</option>
-              </select>
-            </label>
-
-            <input
-              ref={fileInput}
-              type="file"
-              multiple
-              accept="image/*,video/*,audio/*"
-              onChange={handleFiles}
-              className="hidden"
-            />
-
-            <button
-              type="button"
-              onClick={() => fileInput.current?.click()}
-              disabled={uploading}
-              className="flex min-h-48 w-full flex-col items-center justify-center rounded-2xl border border-dashed border-pink-300/30 bg-pink-500/[0.04] px-5 text-center transition hover:border-pink-300/70 hover:bg-pink-500/[0.08] disabled:opacity-50"
-            >
-              <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-pink-500/15 text-pink-200">
-                <Upload size={25} />
-              </div>
-              <span className="font-medium">{t.dragFiles}</span>
-              <span className="mt-2 text-sm text-white/40">
-                {t.formats}
-              </span>
-              <span className="mt-4 rounded-xl bg-white/10 px-4 py-2 text-sm text-white">
-                {t.chooseFiles}
-              </span>
-            </button>
-
-            <div className="mt-5 grid grid-cols-3 gap-3">
-              <div className="rounded-xl bg-white/[0.04] p-3 text-center">
-                <ImageIcon className="mx-auto mb-2 text-pink-300" size={20} />
-                <p className="text-xs text-white/60">{t.images}</p>
-              </div>
-              <div className="rounded-xl bg-white/[0.04] p-3 text-center">
-                <Video className="mx-auto mb-2 text-pink-300" size={20} />
-                <p className="text-xs text-white/60">{t.videos}</p>
-              </div>
-              <div className="rounded-xl bg-white/[0.04] p-3 text-center">
-                <Music className="mx-auto mb-2 text-pink-300" size={20} />
-                <p className="text-xs text-white/60">{t.audios}</p>
-              </div>
-            </div>
-
-            {files.length > 0 && (
-              <div className="mt-6 rounded-2xl border border-white/10 bg-black/20 p-4">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="font-medium">
-                      {files.length} {t.selected}
-                    </p>
-                    <p className="mt-1 text-xs text-white/40">
-                      {formatSize(totalSize)}
-                    </p>
-                  </div>
-                  <button
-                    onClick={removeFiles}
-                    disabled={uploading}
-                    className="flex items-center gap-2 text-xs text-white/45 hover:text-red-300 disabled:opacity-40"
-                  >
-                    <X size={15} />
-                    {t.remove}
-                  </button>
-                </div>
-
-                <div className="max-h-52 space-y-2 overflow-y-auto">
-                  {files.map((file, index) => {
-                    const type = getMediaType(file);
-                    const Icon =
-                      type === "image"
-                        ? ImageIcon
-                        : type === "video"
-                          ? Video
-                          : Music;
-
-                    return (
-                      <div
-                        key={`${file.name}-${index}`}
-                        className="flex items-center gap-3 rounded-xl bg-white/[0.04] p-3"
-                      >
-                        <Icon size={18} className="shrink-0 text-pink-300" />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm">{file.name}</p>
-                          <p className="text-xs text-white/35">
-                            {formatSize(file.size)}
-                          </p>
-                        </div>
-                        <FileImage
-                          size={16}
-                          className="shrink-0 text-white/25"
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {uploading && (
-              <div className="mt-5">
-                <div className="mb-2 flex items-center justify-between text-sm">
-                  <span className="flex items-center gap-2 text-white/70">
-                    <Loader2 size={16} className="animate-spin" />
-                    {t.uploading}
-                  </span>
-                  <span className="text-pink-300">{progress}%</span>
-                </div>
-                <div className="h-2 overflow-hidden rounded-full bg-white/10">
-                  <div
-                    className="h-full rounded-full bg-pink-400 transition-all"
-                    style={{ width: `${progress}%` }}
-                  />
-                </div>
-              </div>
-            )}
-
-            {message && (
-              <div className="mt-5 flex items-center gap-2 rounded-xl border border-green-400/20 bg-green-400/10 p-3 text-sm text-green-300">
-                <CheckCircle2 size={18} />
-                {message}
-              </div>
-            )}
-
-            {error && (
-              <div className="mt-5 rounded-xl border border-red-400/20 bg-red-400/10 p-3 text-sm text-red-300">
-                {error}
-              </div>
-            )}
-
-            <button
-              onClick={uploadFiles}
-              disabled={uploading || files.length === 0}
-              className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-pink-500 px-5 py-4 font-semibold text-white transition hover:bg-pink-400 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {uploading ? (
-                <>
-                  <Loader2 size={18} className="animate-spin" />
-                  {t.uploading}
-                </>
-              ) : (
-                <>
-                  <Upload size={18} />
-                  {t.startUpload}
-                </>
-              )}
-            </button>
-          </div>
-
-          <div className="mt-7">
-            <h2 className="mb-4 flex items-center gap-2 font-semibold">
-              <CheckCircle2 size={18} className="text-pink-300" />
-              {t.recent}
-            </h2>
-
-            {lastUpload ? (
-              <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                {lastUpload.type === "image" ? (
-                  <img
-                    src={lastUpload.url}
-                    alt={lastUpload.name}
-                    className="h-20 w-20 rounded-xl object-cover"
-                  />
-                ) : lastUpload.type === "video" ? (
-                  <video
-                    src={lastUpload.url}
-                    controls
-                    className="h-20 w-32 rounded-xl bg-black object-cover"
-                  />
-                ) : (
-                  <div className="flex h-20 w-20 items-center justify-center rounded-xl bg-pink-500/10 text-pink-300">
-                    <Music size={28} />
-                  </div>
-                )}
-
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{lastUpload.name}</p>
-                  <p className="mt-1 text-xs text-white/40">
-                    {collection}
-                  </p>
-                  {lastUpload.type === "audio" && (
-                    <audio
-                      controls
-                      src={lastUpload.url}
-                      className="mt-3 max-w-full"
+              return (
+                <button
+                  key={album.id}
+                  onClick={() => setCollection(album.id)}
+                  className={`relative min-w-0 rounded-2xl border p-3 text-left transition sm:p-5 ${
+                    active
+                      ? "border-pink-400/70 bg-pink-500/15"
+                      : "border-white/10 bg-white/[0.03]"
+                  }`}
+                >
+                  <div className="mb-3 flex items-center justify-between">
+                    <Icon
+                      size={22}
+                      className={active ? "text-pink-300" : "text-white/50"}
                     />
-                  )}
-                </div>
+
+                    {active && (
+                      <CheckCircle2
+                        size={16}
+                        className="text-pink-300"
+                      />
+                    )}
+                  </div>
+
+                  <p className="truncate text-sm font-bold sm:text-base">
+                    {album.title}
+                  </p>
+
+                  <p className="mt-1 hidden text-xs text-white/40 sm:block">
+                    {album.description}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* UPLOAD AREA */}
+        <section className="rounded-3xl border border-white/10 bg-[#12121c] p-4 sm:p-7">
+
+          <div className="mb-6">
+            <p className="mb-2 text-sm font-medium text-pink-300">
+              {t.media}
+            </p>
+
+            <h2 className="text-xl font-bold">
+              {t.destination}:{" "}
+              {albums.find((album) => album.id === collection)?.title}
+            </h2>
+          </div>
+
+          {/* HIDDEN INPUTS */}
+          <input
+            ref={imageInput}
+            type="file"
+            accept="image/*"
+            multiple
+            onChange={addFiles}
+            className="hidden"
+          />
+
+          <input
+            ref={videoInput}
+            type="file"
+            accept="video/*"
+            multiple
+            onChange={addFiles}
+            className="hidden"
+          />
+
+          <input
+            ref={audioInput}
+            type="file"
+            accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg"
+            multiple
+            onChange={addFiles}
+            className="hidden"
+          />
+
+          {/* MEDIA BUTTONS */}
+          <div className="grid grid-cols-3 gap-3">
+            {mediaOptions.map((option) => {
+              const Icon = option.icon;
+              const active = mediaType === option.id;
+
+              return (
+                <button
+                  key={option.id}
+                  onClick={() => openFilePicker(option.id)}
+                  disabled={uploading}
+                  className={`flex min-h-28 flex-col items-center justify-center gap-3 rounded-2xl border p-3 transition ${
+                    active
+                      ? "border-pink-400/60 bg-pink-500/15 text-pink-200"
+                      : "border-white/10 bg-white/[0.04] text-white/65 hover:bg-white/[0.08]"
+                  }`}
+                >
+                  <Icon size={27} />
+                  <span className="text-sm font-semibold">
+                    {option.title}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <p className="mt-4 text-center text-xs text-white/40">
+            {t.note}
+          </p>
+
+          {/* FILE LIST */}
+          <div className="mt-6 rounded-2xl border border-dashed border-white/15 bg-black/20 p-4">
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold">
+                {t.selected} ({files.length})
+              </h3>
+
+              {files.length > 0 && (
+                <button
+                  onClick={() => setFiles([])}
+                  disabled={uploading}
+                  className="text-xs text-pink-300 hover:text-pink-200"
+                >
+                  {t.clear}
+                </button>
+              )}
+            </div>
+
+            {files.length === 0 ? (
+              <div className="py-7 text-center">
+                <Upload
+                  size={30}
+                  className="mx-auto mb-3 text-white/30"
+                />
+                <p className="text-sm text-white/45">
+                  {t.empty}
+                </p>
               </div>
             ) : (
-              <p className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 text-sm text-white/40">
-                {t.noPreview}
-              </p>
+              <div className="max-h-64 space-y-2 overflow-y-auto">
+                {files.map((file, index) => (
+                  <div
+                    key={`${file.name}-${index}`}
+                    className="flex items-center gap-3 rounded-xl bg-white/[0.05] p-3"
+                  >
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-pink-500/15 text-pink-300">
+                      {file.type.startsWith("audio/") ||
+                      /\.(mp3|m4a|wav|aac|ogg)$/i.test(file.name) ? (
+                        <Music size={18} />
+                      ) : file.type.startsWith("video/") ? (
+                        <Video size={18} />
+                      ) : (
+                        <ImageIcon size={18} />
+                      )}
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm">{file.name}</p>
+                      <p className="text-xs text-white/40">
+                        {formatSize(file.size)}
+                      </p>
+                    </div>
+
+                    <button
+                      onClick={() => removeFile(index)}
+                      disabled={uploading}
+                      className="rounded-lg p-2 text-white/40 hover:bg-red-500/10 hover:text-red-300"
+                      aria-label="Remove file"
+                    >
+                      <X size={17} />
+                    </button>
+                  </div>
+                ))}
+              </div>
             )}
           </div>
 
-          <footer className="py-8 text-center text-xs text-white/25">
-            Made with <span className="text-pink-400">♥</span> for Carlos & Miu
-          </footer>
+          {/* PROGRESS */}
+          {uploading && (
+            <div className="mt-5">
+              <div className="mb-2 flex justify-between text-xs">
+                <span className="text-white/60">{t.uploading}</span>
+                <span className="text-pink-300">{progress}%</span>
+              </div>
+
+              <div className="h-2 overflow-hidden rounded-full bg-white/10">
+                <div
+                  className="h-full rounded-full bg-pink-400 transition-all"
+                  style={{ width: `${progress}%` }}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* MESSAGES */}
+          {message && (
+            <div className="mt-5 flex items-center gap-2 rounded-xl bg-green-500/10 p-3 text-sm text-green-300">
+              <CheckCircle2 size={18} />
+              {message}
+            </div>
+          )}
+
+          {error && (
+            <div className="mt-5 rounded-xl bg-red-500/10 p-3 text-sm text-red-300">
+              {error}
+            </div>
+          )}
+
+          {/* UPLOAD BUTTON */}
+          <button
+            onClick={uploadFiles}
+            disabled={uploading || files.length === 0}
+            className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-pink-600 to-rose-500 px-5 py-4 font-bold text-white shadow-lg shadow-pink-900/20 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {uploading ? (
+              <>
+                <Loader2 size={19} className="animate-spin" />
+                {t.uploading}
+              </>
+            ) : (
+              <>
+                <Upload size={19} />
+                {t.upload}
+              </>
+            )}
+          </button>
         </section>
+
+        <footer className="py-8 text-center text-xs text-white/30">
+          Made with <span className="text-pink-400">♥</span> for Carlos & Miu
+        </footer>
       </div>
     </main>
   );
