@@ -3,76 +3,75 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
+import { Crown, Heart, Video as VideoIcon, Loader2 } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
 
-type Collection = "Queen" | "King" | "Queen & King";
+type Collection = "Queen" | "King" | "Queen-King";
 
-type Video = {
+type VideoItem = {
   id: string;
   url: string;
   public_id: string;
-  collection?: Collection;
 };
 
+const albums = [
+  { id: "Queen", label: "Queen", icon: Crown },
+  { id: "King", label: "King", icon: Crown },
+  { id: "Queen-King", label: "Queen & King", icon: Heart },
+] as const;
+
 export default function Videos() {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
 
-  const [videos, setVideos] = useState<Video[]>([]);
+  const [videos, setVideos] = useState<VideoItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedCollection, setSelectedCollection] =
-    useState<Collection>("Queen & King");
-
-  const labels = {
-    es: {
-      queen: "Queen",
-      king: "King",
-      together: "Queen & King",
-      loading: "Cargando vídeos...",
-      empty: "Todavía no hay vídeos en este álbum.",
-    },
-    en: {
-      queen: "Queen",
-      king: "King",
-      together: "Queen & King",
-      loading: "Loading videos...",
-      empty: "There are no videos in this album yet.",
-    },
-    vi: {
-      queen: "Queen",
-      king: "King",
-      together: "Queen & King",
-      loading: "Đang tải video...",
-      empty: "Album này chưa có video.",
-    },
-  };
-
-  const text = labels[language] || labels.es;
+  const [activeAlbum, setActiveAlbum] =
+    useState<Collection>("Queen-King");
 
   useEffect(() => {
+    let active = true;
+
     async function loadVideos() {
       try {
-        const res = await fetch("/api/videos");
-        if (!res.ok) throw new Error("Error loading videos");
+        const response = await fetch("/api/videos", {
+          cache: "no-store",
+        });
 
-        const data = await res.json();
-        setVideos(Array.isArray(data) ? data : []);
+        if (!response.ok) {
+          throw new Error("No se pudieron cargar los vídeos");
+        }
+
+        const data = await response.json();
+
+        if (active && Array.isArray(data)) {
+          setVideos(data);
+        }
       } catch (error) {
-        console.error("Error loading videos:", error);
+        console.error(error);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
 
     loadVideos();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const filteredVideos = useMemo(
-    () =>
-      videos.filter(
-        (video) => video.collection === selectedCollection
-      ),
-    [videos, selectedCollection]
-  );
+  const filteredVideos = useMemo(() => {
+    return videos.filter((video) => {
+      const folder = video.public_id?.split("/")[0];
+
+      const collection =
+        folder === "Queen" || folder === "King" || folder === "Queen-King"
+          ? folder
+          : "Queen-King";
+
+      return collection === activeAlbum;
+    });
+  }, [videos, activeAlbum]);
 
   return (
     <section id="videos" className="relative py-28">
@@ -97,48 +96,39 @@ export default function Videos() {
         </motion.div>
 
         <div className="mb-12 flex flex-wrap justify-center gap-3">
-          <button
-            onClick={() => setSelectedCollection("Queen")}
-            className={`rounded-full border px-6 py-3 font-bold transition ${
-              selectedCollection === "Queen"
-                ? "border-pink-400 bg-pink-500 text-white"
-                : "border-white/20 bg-white/5 text-white hover:bg-pink-500/20"
-            }`}
-          >
-            👑 {text.queen}
-          </button>
+          {albums.map((album) => {
+            const Icon = album.icon;
+            const active = activeAlbum === album.id;
 
-          <button
-            onClick={() => setSelectedCollection("King")}
-            className={`rounded-full border px-6 py-3 font-bold transition ${
-              selectedCollection === "King"
-                ? "border-blue-400 bg-blue-500 text-white"
-                : "border-white/20 bg-white/5 text-white hover:bg-blue-500/20"
-            }`}
-          >
-            🤴 {text.king}
-          </button>
-
-          <button
-            onClick={() => setSelectedCollection("Queen & King")}
-            className={`rounded-full border px-6 py-3 font-bold transition ${
-              selectedCollection === "Queen & King"
-                ? "border-purple-400 bg-purple-500 text-white"
-                : "border-white/20 bg-white/5 text-white hover:bg-purple-500/20"
-            }`}
-          >
-            ❤️ {text.together}
-          </button>
+            return (
+              <button
+                key={album.id}
+                onClick={() => setActiveAlbum(album.id)}
+                className={`flex items-center gap-2 rounded-full border px-5 py-3 text-sm font-semibold transition ${
+                  active
+                    ? "border-pink-400 bg-pink-500/20 text-pink-200 shadow-lg shadow-pink-500/10"
+                    : "border-white/10 bg-white/5 text-white/60 hover:border-pink-400/40 hover:text-white"
+                }`}
+              >
+                <Icon size={17} />
+                {album.label}
+              </button>
+            );
+          })}
         </div>
 
         {loading ? (
           <div className="flex justify-center py-20">
-            <div className="h-12 w-12 animate-spin rounded-full border-4 border-pink-500 border-t-transparent" />
+            <Loader2 className="h-10 w-10 animate-spin text-pink-400" />
           </div>
         ) : filteredVideos.length === 0 ? (
           <div className="rounded-3xl border border-white/10 bg-white/5 p-12 text-center backdrop-blur-xl">
+            <VideoIcon className="mx-auto mb-4 text-pink-300/70" size={40} />
             <p className="text-lg text-gray-300">
-              {text.empty}
+              Todavía no hay vídeos en este álbum.
+            </p>
+            <p className="mt-2 text-sm text-white/40">
+              Los vídeos que subas desde el panel aparecerán aquí.
             </p>
           </div>
         ) : (
@@ -174,6 +164,12 @@ export default function Videos() {
               </motion.div>
             ))}
           </div>
+        )}
+
+        {!loading && filteredVideos.length > 0 && (
+          <p className="mt-6 text-center text-sm text-white/35">
+            {filteredVideos.length} vídeos
+          </p>
         )}
       </div>
     </section>
