@@ -1,34 +1,43 @@
+
 import { NextResponse } from "next/server";
-import cloudinary from "@/lib/cloudinary";
+import { getCloudinary } from "@/lib/cloudinary";
 
 export async function GET() {
   try {
+    const cloudinary = getCloudinary();
+
     const result = await cloudinary.search
       .expression("resource_type:video")
       .sort_by("created_at", "desc")
-      .max_results(100)
+      .max_results(500)
       .execute();
 
-    const videos = result.resources.map((video: any) => ({
-      id: video.asset_id,
-      public_id: video.public_id,
+    const videos = result.resources.map((video: any) => {
+      const folder = String(video.public_id || "").split("/")[0];
 
-      url: video.secure_url,
+      let collection = "Queen & King";
 
-      width: video.width,
-      height: video.height,
-      duration: video.duration,
-      format: video.format,
-      bytes: video.bytes,
+      if (folder === "Queen") {
+        collection = "Queen";
+      } else if (folder === "King") {
+        collection = "King";
+      } else if (folder === "Queen-King" || folder === "Queen & King") {
+        collection = "Queen & King";
+      }
 
-      created_at: video.created_at,
-
-      // Preparado para la FASE 7
-      title: "",
-      place: "",
-      date: "",
-      description: "",
-    }));
+      return {
+        id: video.asset_id,
+        public_id: video.public_id,
+        url: video.secure_url,
+        width: video.width,
+        height: video.height,
+        duration: video.duration,
+        format: video.format,
+        bytes: video.bytes,
+        created_at: video.created_at,
+        collection,
+      };
+    });
 
     return NextResponse.json(videos, {
       headers: {
@@ -39,12 +48,8 @@ export async function GET() {
     console.error("Cloudinary Videos:", error);
 
     return NextResponse.json(
-      {
-        error: "No se pudieron cargar los videos.",
-      },
-      {
-        status: 500,
-      }
+      { error: "No se pudieron cargar los videos." },
+      { status: 500 }
     );
   }
 }
