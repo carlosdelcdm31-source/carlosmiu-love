@@ -5,6 +5,14 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
 import {
+  collection,
+  doc,
+  getDocs,
+  setDoc,
+  serverTimestamp,
+} from "firebase/firestore";
+
+import {
   Heart,
   Image as ImageIcon,
   Video,
@@ -20,9 +28,11 @@ import {
   FileImage,
   FileVideo,
   FileAudio,
+  Pencil,
+  Save,
 } from "lucide-react";
 
-import { auth } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
 import { useLanguage } from "../context/LanguageContext";
 import AdminGuard from "./AdminGuard";
 
@@ -68,6 +78,14 @@ const translations = {
     preview: "Vista previa",
     close: "Cerrar",
     noName: "Archivo sin nombre",
+    edit: "Editar",
+    save: "Guardar cambios",
+    cancel: "Cancelar",
+    newName: "Nombre del archivo",
+    album: "Álbum",
+    saved: "Cambios guardados correctamente.",
+    saveError: "No se pudieron guardar los cambios.",
+    saving: "Guardando...",
   },
   vi: {
     title: "Thư viện đa phương tiện",
@@ -89,6 +107,14 @@ const translations = {
     preview: "Xem trước",
     close: "Đóng",
     noName: "Tệp không có tên",
+    edit: "Chỉnh sửa",
+    save: "Lưu thay đổi",
+    cancel: "Hủy",
+    newName: "Tên tệp",
+    album: "Album",
+    saved: "Đã lưu thay đổi.",
+    saveError: "Không thể lưu thay đổi.",
+    saving: "Đang lưu...",
   },
   en: {
     title: "Media library",
@@ -110,6 +136,14 @@ const translations = {
     preview: "Preview",
     close: "Close",
     noName: "Unnamed file",
+    edit: "Edit",
+    save: "Save changes",
+    cancel: "Cancel",
+    newName: "File name",
+    album: "Album",
+    saved: "Changes saved successfully.",
+    saveError: "Could not save changes.",
+    saving: "Saving...",
   },
 };
 
@@ -134,10 +168,17 @@ function AdminContent() {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [type, setType] = useState<"all" | MediaType>("all");
-  const [collection, setCollection] = useState<
+  const [collectionFilter, setCollectionFilter] = useState<
     "all" | Collection
   >("all");
+
   const [selected, setSelected] = useState<MediaItem | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editCollection, setEditCollection] =
+    useState<Collection>("Queen-King");
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
 
   async function loadMedia() {
     setLoading(true);
@@ -154,9 +195,36 @@ function AdminContent() {
         throw new Error(data.error || t.error);
       }
 
-      setMedia(Array.isArray(data.media) ? data.media : []);
+      const files: MediaItem[] = Array.isArray(data.media)
+        ? data.media
+        : [];
+
+      // Cargar nombres y álbumes personalizados desde Firestore.
+      const metadataSnapshot = await getDocs(
+        collection(db, "media_metadata")
+      );
+
+      const metadata = new Map<string, any>();
+
+      metadataSnapshot.forEach((item) => {
+        if (item.id !== "_init") {
+          metadata.set(item.id, item.data());
+        }
+      });
+
+      const mergedFiles = files.map((file) => {
+        const saved = metadata.get(file.id);
+
+        return {
+          ...file,
+          name: saved?.name || file.name,
+          collection: saved?.collection || file.collection,
+        };
+      });
+
+      setMedia(mergedFiles);
     } catch (err) {
-      console.error(err);
+      console.error("Error loading media:", err);
       setError(t.error);
     } finally {
       setLoading(false);
@@ -170,16 +238,20 @@ function AdminContent() {
 
   const filtered = useMemo(() => {
     return media.filter((item) => {
-      const matchesType = type === "all" || item.resource_type === type;
+      const matchesType =
+        type === "all" || item.resource_type === type;
+
       const matchesCollection =
-        collection === "all" || item.collection === collection;
+        collectionFilter === "all" ||
+        item.collection === collectionFilter;
+
       const matchesSearch = item.name
         ?.toLowerCase()
         .includes(search.toLowerCase());
 
       return matchesType && matchesCollection && matchesSearch;
     });
-  }, [media, type, collection, search]);
+  }, [media, type, collectionFilter, search]);
 
   const counts = useMemo(
     () => ({
@@ -196,13 +268,72 @@ function AdminContent() {
     router.replace("/admin/login");
   }
 
+  function startEditing(item: MediaItem) {
+    setEditName(item.name || "");
+    setEditCollection(item.collection || "Queen-King");
+    setMessage("");
+    setEditing(true);
+  }
+
+  function cancelEditing() {
+    setEditing(false);
+    setMessage("");
+  }
+
+  async function saveChanges() {
+    if (!selected) return;
+
+    const cleanName = editName.trim();
+
+    if (!cleanName) {
+      setMessage(t.saveError);
+      return;
+    }
+
+    setSaving(true);
+    setMessage("");
+
+    try {
+      await setDoc(
+        doc(db, "media_metadata", selected.id),
+        {
+          name: cleanName,
+          collection: editCollection,
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
+
+      const updatedItem = {
+        ...selected,
+        name: cleanName,
+        collection: editCollection,
+      };
+
+      setMedia((previous) =>
+        previous.map((item) =>
+          item.id === selected.id ? updatedItem : item
+        )
+      );
+
+      setSelected(updatedItem);
+      setEditing(false);
+      setMessage(t.saved);
+    } catch (err) {
+      console.error("Error saving metadata:", err);
+      setMessage(t.saveError);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   function renderPreview(item: MediaItem) {
     if (item.resource_type === "image") {
       return (
         <img
           src={item.url}
           alt={item.name}
-          className="max-h-[75vh] max-w-full rounded-xl object-contain"
+          className="max-h-[65vh] max-w-full rounded-xl object-contain"
         />
       );
     }
@@ -215,7 +346,7 @@ function AdminContent() {
           controls
           playsInline
           autoPlay
-          className="max-h-[75vh] w-full rounded-xl bg-black"
+          className="max-h-[65vh] w-full rounded-xl bg-black"
         />
       );
     }
@@ -285,6 +416,7 @@ function AdminContent() {
           <p className="mb-2 text-sm font-semibold tracking-[0.2em] text-pink-300">
             CARLOS & MIU · ADMIN
           </p>
+
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <h1 className="text-3xl font-black sm:text-4xl">
@@ -300,7 +432,10 @@ function AdminContent() {
               disabled={loading}
               className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/75 hover:bg-white/10 disabled:opacity-50"
             >
-              <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
+              <RefreshCw
+                size={16}
+                className={loading ? "animate-spin" : ""}
+              />
               {t.retry}
             </button>
           </div>
@@ -314,13 +449,16 @@ function AdminContent() {
             { label: t.audios, count: counts.audio, icon: Music },
           ].map((stat) => {
             const Icon = stat.icon;
+
             return (
               <div
                 key={stat.label}
                 className="rounded-2xl border border-white/10 bg-[#14141f] p-4"
               >
                 <div className="mb-3 flex items-center justify-between">
-                  <span className="text-xs text-white/45">{stat.label}</span>
+                  <span className="text-xs text-white/45">
+                    {stat.label}
+                  </span>
                   <Icon size={18} className="text-pink-300" />
                 </div>
                 <p className="text-2xl font-bold">{stat.count}</p>
@@ -374,10 +512,10 @@ function AdminContent() {
               <button
                 key={tab.id}
                 onClick={() =>
-                  setCollection(tab.id as typeof collection)
+                  setCollectionFilter(tab.id as typeof collectionFilter)
                 }
                 className={`rounded-full px-3 py-2 text-xs transition ${
-                  collection === tab.id
+                  collectionFilter === tab.id
                     ? "bg-white text-black"
                     : "bg-white/5 text-white/55 hover:bg-white/10"
                 }`}
@@ -411,14 +549,20 @@ function AdminContent() {
         ) : (
           <>
             <div className="mb-4 flex items-center justify-between text-sm text-white/45">
-              <span>{filtered.length} {t.total.toLowerCase()}</span>
+              <span>
+                {filtered.length} {t.total.toLowerCase()}
+              </span>
             </div>
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
               {filtered.map((item) => (
                 <button
                   key={item.id}
-                  onClick={() => setSelected(item)}
+                  onClick={() => {
+                    setSelected(item);
+                    setEditing(false);
+                    setMessage("");
+                  }}
                   className="group overflow-hidden rounded-2xl border border-white/10 bg-[#14141f] text-left transition hover:-translate-y-1 hover:border-pink-400/50"
                 >
                   <div className="relative flex aspect-square items-center justify-center overflow-hidden bg-[#20202d]">
@@ -441,6 +585,7 @@ function AdminContent() {
                         ) : (
                           <Video size={38} className="text-white/30" />
                         )}
+
                         <span className="absolute inset-0 flex items-center justify-center bg-black/20">
                           <span className="rounded-full bg-black/60 p-3">
                             <Play size={22} fill="white" />
@@ -485,7 +630,7 @@ function AdminContent() {
           onClick={() => setSelected(null)}
         >
           <div
-            className="relative flex max-h-[90vh] w-full max-w-4xl flex-col items-center gap-4 overflow-auto rounded-2xl border border-white/10 bg-[#11111c] p-4 sm:p-6"
+            className="relative flex max-h-[92vh] w-full max-w-4xl flex-col items-center gap-4 overflow-auto rounded-2xl border border-white/10 bg-[#11111c] p-4 sm:p-6"
             onClick={(event) => event.stopPropagation()}
           >
             <button
@@ -499,13 +644,83 @@ function AdminContent() {
             <div className="w-full pr-12">
               <p className="truncate font-semibold">{selected.name}</p>
               <p className="mt-1 text-xs text-white/40">
-                {selected.collection} · {selected.format?.toUpperCase()} · {formatSize(selected.bytes)}
+                {selected.collection} · {selected.format?.toUpperCase()} ·{" "}
+                {formatSize(selected.bytes)}
               </p>
             </div>
 
             <div className="flex w-full items-center justify-center">
               {renderPreview(selected)}
             </div>
+
+            {!editing ? (
+              <button
+                onClick={() => startEditing(selected)}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-pink-500 px-5 py-3 font-semibold text-white hover:bg-pink-400 sm:w-auto"
+              >
+                <Pencil size={17} />
+                {t.edit}
+              </button>
+            ) : (
+              <div className="w-full max-w-xl rounded-2xl border border-white/10 bg-[#191925] p-4">
+                <label className="mb-2 block text-sm text-white/60">
+                  {t.newName}
+                </label>
+
+                <input
+                  value={editName}
+                  onChange={(event) => setEditName(event.target.value)}
+                  maxLength={120}
+                  className="mb-4 w-full rounded-xl border border-white/10 bg-black/30 px-4 py-3 text-white outline-none focus:border-pink-400"
+                  placeholder={t.newName}
+                />
+
+                <label className="mb-2 block text-sm text-white/60">
+                  {t.album}
+                </label>
+
+                <select
+                  value={editCollection}
+                  onChange={(event) =>
+                    setEditCollection(event.target.value as Collection)
+                  }
+                  className="mb-4 w-full rounded-xl border border-white/10 bg-[#252535] px-4 py-3 text-white outline-none"
+                >
+                  <option value="Queen">Queen</option>
+                  <option value="King">King</option>
+                  <option value="Queen-King">Queen & King</option>
+                </select>
+
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    onClick={saveChanges}
+                    disabled={saving}
+                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-pink-500 px-4 py-3 font-semibold hover:bg-pink-400 disabled:opacity-50"
+                  >
+                    {saving ? (
+                      <Loader2 size={17} className="animate-spin" />
+                    ) : (
+                      <Save size={17} />
+                    )}
+                    {saving ? t.saving : t.save}
+                  </button>
+
+                  <button
+                    onClick={cancelEditing}
+                    disabled={saving}
+                    className="rounded-xl border border-white/10 px-4 py-3 text-white/70 hover:bg-white/10"
+                  >
+                    {t.cancel}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {message && (
+              <p className="text-center text-sm text-pink-200">
+                {message}
+              </p>
+            )}
           </div>
         </div>
       )}
