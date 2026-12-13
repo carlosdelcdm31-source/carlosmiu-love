@@ -6,10 +6,16 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const AUDIO_FORMATS = ["mp3", "m4a", "wav", "aac", "ogg"];
-const VIDEO_FORMATS = ["mp4", "mov", "webm", "m4v", "avi", "mkv", "mpeg", "mpg", "flv", "3gp", "ogv"];
+
+const VIDEO_FORMATS = [
+  "mp4", "mov", "webm", "m4v", "avi", "mkv",
+  "mpeg", "mpg", "flv", "3gp", "ogv",
+];
 
 function getCollection(publicId: string, assetFolder?: string) {
-  const folder = assetFolder || publicId.split("/").slice(0, -1).join("/");
+  const folder =
+    assetFolder || publicId.split("/").slice(0, -1).join("/");
+
   const firstFolder = folder.split("/")[0];
 
   if (firstFolder === "Queen") return "Queen";
@@ -42,7 +48,9 @@ async function searchFormats(cloudinary: any, formats: string[]) {
 
   for (const result of results) {
     for (const item of result.resources || []) {
-      if (item.asset_id) assets.set(item.asset_id, item);
+      if (item.asset_id) {
+        assets.set(item.asset_id, item);
+      }
     }
   }
 
@@ -66,7 +74,9 @@ export async function GET() {
         .execute(),
 
       searchFormats(cloudinary, VIDEO_FORMATS),
+
       searchFormats(cloudinary, AUDIO_FORMATS),
+
       adminDb.collection("media_metadata").get(),
     ]);
 
@@ -74,7 +84,10 @@ export async function GET() {
 
     metadataSnapshot.forEach((entry) => {
       if (entry.id !== "_init") {
-        metadata.set(entry.id, entry.data() as Record<string, any>);
+        metadata.set(
+          entry.id,
+          entry.data() as Record<string, any>
+        );
       }
     });
 
@@ -133,7 +146,11 @@ export async function GET() {
                 secure: true,
                 transformation: [
                   { start_offset: "1" },
-                  { width: 900, crop: "limit", quality: "auto" },
+                  {
+                    width: 900,
+                    crop: "limit",
+                    quality: "auto",
+                  },
                 ],
               }),
             }
@@ -145,8 +162,14 @@ export async function GET() {
       ...(imageResult.resources || []).map((item: any) =>
         normalize(item, "image")
       ),
-      ...videoItems.map((item: any) => normalize(item, "video")),
-      ...audioItems.map((item: any) => normalize(item, "audio")),
+
+      ...videoItems.map((item: any) =>
+        normalize(item, "video")
+      ),
+
+      ...audioItems.map((item: any) =>
+        normalize(item, "audio")
+      ),
     ];
 
     const unique = new Map<string, any>();
@@ -171,9 +194,15 @@ export async function GET() {
       {
         success: true,
         total: media.length,
-        images: media.filter((item) => item.resource_type === "image").length,
-        videos: media.filter((item) => item.resource_type === "video").length,
-        audios: media.filter((item) => item.resource_type === "audio").length,
+        images: media.filter(
+          (item) => item.resource_type === "image"
+        ).length,
+        videos: media.filter(
+          (item) => item.resource_type === "video"
+        ).length,
+        audios: media.filter(
+          (item) => item.resource_type === "audio"
+        ).length,
         media,
       },
       {
