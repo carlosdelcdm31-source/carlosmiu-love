@@ -13,23 +13,10 @@ import {
 } from "firebase/firestore";
 
 import {
-  Heart,
-  Image as ImageIcon,
-  Video,
-  Music,
-  Search,
-  LogOut,
-  Languages,
-  Folder,
-  Loader2,
-  Play,
-  X,
-  RefreshCw,
-  FileImage,
-  FileVideo,
-  FileAudio,
-  Pencil,
-  Save,
+  Heart, Image as ImageIcon, Video, Music, Search, LogOut,
+  Languages, Folder, Loader2, Play, X, RefreshCw,
+  FileImage, FileVideo, FileAudio, Pencil, Save,
+  CheckSquare, Square, FolderInput,
 } from "lucide-react";
 
 import { auth, db } from "@/lib/firebase";
@@ -75,7 +62,6 @@ const translations = {
     retry: "Volver a cargar",
     logout: "Cerrar sesión",
     total: "Archivos",
-    preview: "Vista previa",
     close: "Cerrar",
     noName: "Archivo sin nombre",
     edit: "Editar",
@@ -86,6 +72,14 @@ const translations = {
     saved: "Cambios guardados correctamente.",
     saveError: "No se pudieron guardar los cambios.",
     saving: "Guardando...",
+    select: "Seleccionar",
+    selectAll: "Seleccionar visibles",
+    deselect: "Quitar selección",
+    selected: "seleccionados",
+    move: "Mover seleccionados",
+    moving: "Moviendo...",
+    moved: "Álbum actualizado correctamente.",
+    moveError: "No se pudo cambiar el álbum.",
   },
   vi: {
     title: "Thư viện đa phương tiện",
@@ -104,7 +98,6 @@ const translations = {
     retry: "Tải lại",
     logout: "Đăng xuất",
     total: "Tệp",
-    preview: "Xem trước",
     close: "Đóng",
     noName: "Tệp không có tên",
     edit: "Chỉnh sửa",
@@ -115,6 +108,14 @@ const translations = {
     saved: "Đã lưu thay đổi.",
     saveError: "Không thể lưu thay đổi.",
     saving: "Đang lưu...",
+    select: "Chọn",
+    selectAll: "Chọn tất cả đang hiển thị",
+    deselect: "Bỏ chọn",
+    selected: "đã chọn",
+    move: "Chuyển album",
+    moving: "Đang chuyển...",
+    moved: "Đã cập nhật album.",
+    moveError: "Không thể chuyển album.",
   },
   en: {
     title: "Media library",
@@ -133,7 +134,6 @@ const translations = {
     retry: "Reload",
     logout: "Log out",
     total: "Files",
-    preview: "Preview",
     close: "Close",
     noName: "Unnamed file",
     edit: "Edit",
@@ -144,6 +144,14 @@ const translations = {
     saved: "Changes saved successfully.",
     saveError: "Could not save changes.",
     saving: "Saving...",
+    select: "Select",
+    selectAll: "Select visible",
+    deselect: "Clear selection",
+    selected: "selected",
+    move: "Move selected",
+    moving: "Moving...",
+    moved: "Album updated successfully.",
+    moveError: "Could not change album.",
   },
 };
 
@@ -168,16 +176,21 @@ function AdminContent() {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [type, setType] = useState<"all" | MediaType>("all");
-  const [collectionFilter, setCollectionFilter] = useState<
-    "all" | Collection
-  >("all");
+  const [collectionFilter, setCollectionFilter] =
+    useState<"all" | Collection>("all");
 
   const [selected, setSelected] = useState<MediaItem | null>(null);
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState("");
   const [editCollection, setEditCollection] =
     useState<Collection>("Queen-King");
+
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkCollection, setBulkCollection] =
+    useState<Collection>("Queen-King");
+
   const [saving, setSaving] = useState(false);
+  const [moving, setMoving] = useState(false);
   const [message, setMessage] = useState("");
 
   async function loadMedia() {
@@ -199,7 +212,6 @@ function AdminContent() {
         ? data.media
         : [];
 
-      // Cargar nombres y álbumes personalizados desde Firestore.
       const metadataSnapshot = await getDocs(
         collection(db, "media_metadata")
       );
@@ -281,7 +293,7 @@ function AdminContent() {
   }
 
   async function saveChanges() {
-    if (!selected) return;
+    if (!selected || saving) return;
 
     const cleanName = editName.trim();
 
@@ -293,6 +305,12 @@ function AdminContent() {
     setSaving(true);
     setMessage("");
 
+    const updatedItem = {
+      ...selected,
+      name: cleanName,
+      collection: editCollection,
+    };
+
     try {
       await setDoc(
         doc(db, "media_metadata", selected.id),
@@ -303,12 +321,6 @@ function AdminContent() {
         },
         { merge: true }
       );
-
-      const updatedItem = {
-        ...selected,
-        name: cleanName,
-        collection: editCollection,
-      };
 
       setMedia((previous) =>
         previous.map((item) =>
@@ -324,6 +336,69 @@ function AdminContent() {
       setMessage(t.saveError);
     } finally {
       setSaving(false);
+    }
+  }
+
+  function toggleSelection(id: string) {
+    setSelectedIds((previous) =>
+      previous.includes(id)
+        ? previous.filter((itemId) => itemId !== id)
+        : [...previous, id]
+    );
+  }
+
+  function toggleAllVisible() {
+    const visibleIds = filtered.map((item) => item.id);
+    const allSelected = visibleIds.every((id) =>
+      selectedIds.includes(id)
+    );
+
+    if (allSelected) {
+      setSelectedIds((previous) =>
+        previous.filter((id) => !visibleIds.includes(id))
+      );
+    } else {
+      setSelectedIds((previous) =>
+        Array.from(new Set([...previous, ...visibleIds]))
+      );
+    }
+  }
+
+  async function moveSelected() {
+    if (selectedIds.length === 0 || moving) return;
+
+    setMoving(true);
+    setMessage("");
+
+    try {
+      await Promise.all(
+        selectedIds.map((id) =>
+          setDoc(
+            doc(db, "media_metadata", id),
+            {
+              collection: bulkCollection,
+              updatedAt: serverTimestamp(),
+            },
+            { merge: true }
+          )
+        )
+      );
+
+      setMedia((previous) =>
+        previous.map((item) =>
+          selectedIds.includes(item.id)
+            ? { ...item, collection: bulkCollection }
+            : item
+        )
+      );
+
+      setSelectedIds([]);
+      setMessage(t.moved);
+    } catch (err) {
+      console.error("Error moving media:", err);
+      setMessage(t.moveError);
+    } finally {
+      setMoving(false);
     }
   }
 
@@ -526,6 +601,68 @@ function AdminContent() {
           </div>
         </section>
 
+        <section className="mb-5 flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-[#14141f] p-3">
+          <button
+            onClick={toggleAllVisible}
+            disabled={filtered.length === 0}
+            className="flex items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-sm hover:bg-white/10 disabled:opacity-40"
+          >
+            {filtered.length > 0 &&
+            filtered.every((item) => selectedIds.includes(item.id)) ? (
+              <CheckSquare size={17} />
+            ) : (
+              <Square size={17} />
+            )}
+            {t.selectAll}
+          </button>
+
+          <span className="text-sm text-white/55">
+            {selectedIds.length} {t.selected}
+          </span>
+
+          {selectedIds.length > 0 && (
+            <>
+              <select
+                value={bulkCollection}
+                onChange={(event) =>
+                  setBulkCollection(event.target.value as Collection)
+                }
+                className="min-w-0 flex-1 rounded-xl border border-white/10 bg-[#252535] px-3 py-2.5 text-sm"
+              >
+                <option value="Queen">Queen</option>
+                <option value="King">King</option>
+                <option value="Queen-King">Queen & King</option>
+              </select>
+
+              <button
+                onClick={moveSelected}
+                disabled={moving}
+                className="flex items-center gap-2 rounded-xl bg-pink-500 px-4 py-2.5 text-sm font-semibold hover:bg-pink-400 disabled:opacity-50"
+              >
+                {moving ? (
+                  <Loader2 size={16} className="animate-spin" />
+                ) : (
+                  <FolderInput size={16} />
+                )}
+                {moving ? t.moving : t.move}
+              </button>
+
+              <button
+                onClick={() => setSelectedIds([])}
+                className="rounded-xl border border-white/10 px-3 py-2.5 text-sm text-white/65 hover:bg-white/10"
+              >
+                {t.deselect}
+              </button>
+            </>
+          )}
+        </section>
+
+        {message && (
+          <p className="mb-4 rounded-xl border border-pink-400/20 bg-pink-500/10 p-3 text-sm text-pink-200">
+            {message}
+          </p>
+        )}
+
         {loading ? (
           <div className="flex min-h-64 items-center justify-center gap-3 text-white/50">
             <Loader2 className="animate-spin text-pink-300" />
@@ -555,70 +692,101 @@ function AdminContent() {
             </div>
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-              {filtered.map((item) => (
-                <button
-                  key={item.id}
-                  onClick={() => {
-                    setSelected(item);
-                    setEditing(false);
-                    setMessage("");
-                  }}
-                  className="group overflow-hidden rounded-2xl border border-white/10 bg-[#14141f] text-left transition hover:-translate-y-1 hover:border-pink-400/50"
-                >
-                  <div className="relative flex aspect-square items-center justify-center overflow-hidden bg-[#20202d]">
-                    {item.resource_type === "image" ? (
-                      <img
-                        src={item.url}
-                        alt={item.name || t.noName}
-                        loading="lazy"
-                        className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                      />
-                    ) : item.resource_type === "video" ? (
-                      <>
-                        {item.thumbnail_url ? (
+              {filtered.map((item) => {
+                const isChecked = selectedIds.includes(item.id);
+
+                return (
+                  <div
+                    key={item.id}
+                    className={`group overflow-hidden rounded-2xl border bg-[#14141f] transition ${
+                      isChecked
+                        ? "border-pink-400 ring-1 ring-pink-400/40"
+                        : "border-white/10 hover:border-pink-400/50"
+                    }`}
+                  >
+                    <div className="relative flex aspect-square items-center justify-center overflow-hidden bg-[#20202d]">
+                      <button
+                        onClick={() => {
+                          setSelected(item);
+                          setEditing(false);
+                          setMessage("");
+                        }}
+                        className="absolute inset-0 z-0 flex h-full w-full items-center justify-center"
+                        aria-label={item.name}
+                      >
+                        {item.resource_type === "image" ? (
                           <img
-                            src={item.thumbnail_url}
+                            src={item.url}
                             alt={item.name || t.noName}
                             loading="lazy"
-                            className="h-full w-full object-cover"
+                            className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                           />
+                        ) : item.resource_type === "video" ? (
+                          <>
+                            {item.thumbnail_url ? (
+                              <img
+                                src={item.thumbnail_url}
+                                alt={item.name || t.noName}
+                                loading="lazy"
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <Video size={38} className="text-white/30" />
+                            )}
+                            <span className="absolute inset-0 flex items-center justify-center bg-black/20">
+                              <span className="rounded-full bg-black/60 p-3">
+                                <Play size={22} fill="white" />
+                              </span>
+                            </span>
+                          </>
                         ) : (
-                          <Video size={38} className="text-white/30" />
+                          <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-gradient-to-br from-pink-950/60 to-[#20202d]">
+                            <Music size={42} className="text-pink-300" />
+                            <span className="text-xs text-white/50">
+                              {item.format?.toUpperCase()}
+                            </span>
+                          </div>
                         )}
+                      </button>
 
-                        <span className="absolute inset-0 flex items-center justify-center bg-black/20">
-                          <span className="rounded-full bg-black/60 p-3">
-                            <Play size={22} fill="white" />
-                          </span>
-                        </span>
-                      </>
-                    ) : (
-                      <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-gradient-to-br from-pink-950/60 to-[#20202d]">
-                        <Music size={42} className="text-pink-300" />
-                        <span className="text-xs text-white/50">
-                          {item.format?.toUpperCase()}
-                        </span>
-                      </div>
-                    )}
+                      <button
+                        onClick={() => toggleSelection(item.id)}
+                        className="absolute right-2 top-2 z-10 rounded-lg bg-black/75 p-2 text-pink-200"
+                        aria-label={t.select}
+                      >
+                        {isChecked ? (
+                          <CheckSquare size={21} />
+                        ) : (
+                          <Square size={21} />
+                        )}
+                      </button>
 
-                    <span className="absolute left-2 top-2 rounded-lg bg-black/65 p-2 text-pink-200">
-                      {mediaIcon(item)}
-                    </span>
+                      <span className="pointer-events-none absolute left-2 top-2 z-10 rounded-lg bg-black/65 p-2 text-pink-200">
+                        {mediaIcon(item)}
+                      </span>
+                    </div>
+
+                    <button
+                      onClick={() => {
+                        setSelected(item);
+                        setEditing(false);
+                        setMessage("");
+                      }}
+                      className="block w-full p-3 text-left"
+                    >
+                      <p className="truncate text-sm font-semibold">
+                        {item.name || t.noName}
+                      </p>
+                      <p className="mt-1 truncate text-xs text-white/40">
+                        {item.collection} · {formatSize(item.bytes)}
+                      </p>
+                      <p className="mt-1 text-[11px] text-white/30">
+                        {formatDate(item.created_at)}
+                      </p>
+                    </button>
                   </div>
-
-                  <div className="p-3">
-                    <p className="truncate text-sm font-semibold">
-                      {item.name || t.noName}
-                    </p>
-                    <p className="mt-1 truncate text-xs text-white/40">
-                      {item.collection} · {formatSize(item.bytes)}
-                    </p>
-                    <p className="mt-1 text-[11px] text-white/30">
-                      {formatDate(item.created_at)}
-                    </p>
-                  </div>
-                </button>
-              ))}
+                );
+              })}
             </div>
           </>
         )}
@@ -714,12 +882,6 @@ function AdminContent() {
                   </button>
                 </div>
               </div>
-            )}
-
-            {message && (
-              <p className="text-center text-sm text-pink-200">
-                {message}
-              </p>
             )}
           </div>
         </div>
