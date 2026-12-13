@@ -6,6 +6,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 type MediaType = "image" | "video" | "audio";
+
 type Album = "Queen" | "King" | "Queen-King";
 
 const ADMIN_EMAILS = new Set([
@@ -15,7 +16,10 @@ const ADMIN_EMAILS = new Set([
 
 const ALLOWED_FORMATS: Record<MediaType, string[]> = {
   image: ["jpg", "jpeg", "png", "webp", "gif", "avif"],
-  video: ["mp4", "mov", "webm", "m4v", "avi", "mkv", "mpeg", "mpg", "3gp", "ogv"],
+  video: [
+    "mp4", "mov", "webm", "m4v", "avi",
+    "mkv", "mpeg", "mpg", "3gp", "ogv",
+  ],
   audio: ["mp3", "m4a", "wav", "aac", "ogg"],
 };
 
@@ -28,8 +32,10 @@ async function verifyAdmin(request: Request): Promise<boolean> {
   try {
     const decoded = await adminAuth.verifyIdToken(match[1]);
     const email = decoded.email?.trim().toLowerCase() || "";
+
     return ADMIN_EMAILS.has(email);
-  } catch {
+  } catch (error) {
+    console.error("Error verificando administrador:", error);
     return false;
   }
 }
@@ -37,67 +43,73 @@ async function verifyAdmin(request: Request): Promise<boolean> {
 export async function POST(request: Request) {
   if (!(await verifyAdmin(request))) {
     return NextResponse.json(
-      { success: false, error: "No autorizado." },
+      {
+        success: false,
+        error: "No autorizado.",
+      },
       { status: 401 }
     );
   }
 
   try {
-    const body: unknown = await request.json();
+    const body = await request.json();
 
-    if (!body || typeof body !== "object") {
-      return NextResponse.json(
-        { success: false, error: "Datos de subida no válidos." },
-        { status: 400 }
-      );
-    }
-
-    const data = body as Record<string, unknown>;
-    const mediaTypeValue = data.mediaType;
-    const collectionValue = data.collection;
-    const extensionValue = data.extension;
+    const mediaType = body?.mediaType;
+    const collection = body?.collection;
+    const extension = body?.extension;
 
     if (
-      mediaTypeValue !== "image" &&
-      mediaTypeValue !== "video" &&
-      mediaTypeValue !== "audio"
+      mediaType !== "image" &&
+      mediaType !== "video" &&
+      mediaType !== "audio"
     ) {
       return NextResponse.json(
-        { success: false, error: "Tipo de archivo no válido." },
+        {
+          success: false,
+          error: "Tipo de archivo no válido.",
+        },
         { status: 400 }
       );
     }
-
-    const mediaType: MediaType = mediaTypeValue;
 
     if (
-      collectionValue !== "Queen" &&
-      collectionValue !== "King" &&
-      collectionValue !== "Queen-King"
+      collection !== "Queen" &&
+      collection !== "King" &&
+      collection !== "Queen-King"
     ) {
       return NextResponse.json(
-        { success: false, error: "El álbum seleccionado no es válido." },
+        {
+          success: false,
+          error: "Álbum no válido.",
+        },
         { status: 400 }
       );
     }
 
-    if (typeof extensionValue !== "string") {
+    if (typeof extension !== "string") {
       return NextResponse.json(
-        { success: false, error: "Extensión de archivo no válida." },
+        {
+          success: false,
+          error: "Extensión de archivo no válida.",
+        },
         { status: 400 }
       );
     }
 
-    const extension = extensionValue.toLowerCase().replace(/^\./, "");
+    const normalizedExtension = extension
+      .toLowerCase()
+      .replace(/^\./, "");
 
-    if (!ALLOWED_FORMATS[mediaType].includes(extension)) {
+    if (!ALLOWED_FORMATS[mediaType as MediaType].includes(normalizedExtension)) {
       return NextResponse.json(
-        { success: false, error: "Formato de archivo no compatible." },
+        {
+          success: false,
+          error: "Formato de archivo no permitido.",
+        },
         { status: 400 }
       );
     }
 
-    const collection: Album = collectionValue;
     const cloudinary = getCloudinary();
 
     const cloudName =
@@ -108,28 +120,28 @@ export async function POST(request: Request) {
       process.env.CLOUDINARY_API_KEY ||
       process.env.CLAVE_API_DE_CLOUDINARY;
 
-    const apiSecret = process.env.CLOUDINARY_API_SECRET;
-
-    if (!cloudName || !apiKey || !apiSecret) {
-      throw new Error("Faltan las variables de configuración de Cloudinary.");
+    if (!cloudName || !apiKey || !process.env.CLOUDINARY_API_SECRET) {
+      throw new Error(
+        "Faltan las variables de configuración de Cloudinary."
+      );
     }
 
     const timestamp = Math.floor(Date.now() / 1000);
-    const folder = collection;
+    const folder: Album = collection;
 
-    const signatureParameters = {
-      timestamp,
-      folder,
-      use_filename: true,
-      unique_filename: true,
-    };
-
+    // IMPORTANTE:
+    // El cliente envía únicamente timestamp y folder,
+    // por eso la firma debe contener exactamente esos parámetros.
     const signature = cloudinary.utils.api_sign_request(
-      signatureParameters,
-      apiSecret
+      {
+        timestamp,
+        folder,
+      },
+      process.env.CLOUDINARY_API_SECRET
     );
 
-    const resourceType = mediaType === "image" ? "image" : "video";
+    const resourceType =
+      mediaType === "image" ? "image" : "video";
 
     return NextResponse.json(
       {
@@ -143,12 +155,12 @@ export async function POST(request: Request) {
       },
       {
         headers: {
-          "Cache-Control": "no-store",
+          "Cache-Control": "no-store, max-age=0",
         },
       }
     );
   } catch (error) {
-    console.error("Admin upload signature error:", error);
+    console.error("Error preparando subida a Cloudinary:", error);
 
     return NextResponse.json(
       {
