@@ -41,44 +41,45 @@ function getFileName(item: any) {
   );
 }
 
+async function searchFormats(cloudinary: any, formats: string[]) {
+  const results = await Promise.all(
+    formats.map((format) =>
+      cloudinary.search
+        .expression(`resource_type:video AND format:${format}`)
+        .sort_by("created_at", "desc")
+        .max_results(500)
+        .execute()
+    )
+  );
+
+  const assets = new Map();
+
+  for (const result of results) {
+    for (const item of result.resources || []) {
+      assets.set(item.asset_id, item);
+    }
+  }
+
+  return Array.from(assets.values());
+}
+
 export async function GET() {
   try {
     const cloudinary = getCloudinary();
 
-    const videoExpression = VIDEO_FORMATS
-      .map((format) => `format:${format}`)
-      .join(" OR ");
+    const [imageResult, videoItems, audioItems] = await Promise.all([
+      cloudinary.search
+        .expression("resource_type:image")
+        .sort_by("created_at", "desc")
+        .max_results(500)
+        .execute(),
 
-    const audioExpression = AUDIO_FORMATS
-      .map((format) => `format:${format}`)
-      .join(" OR ");
+      searchFormats(cloudinary, VIDEO_FORMATS),
 
-    const [imageResult, videoResult, audioResult] =
-      await Promise.all([
-        cloudinary.search
-          .expression("resource_type:image")
-          .sort_by("created_at", "desc")
-          .max_results(500)
-          .execute(),
+      searchFormats(cloudinary, AUDIO_FORMATS),
+    ]);
 
-        cloudinary.search
-          .expression(
-            `resource_type:video AND (${videoExpression})`
-          )
-          .sort_by("created_at", "desc")
-          .max_results(500)
-          .execute(),
-
-        cloudinary.search
-          .expression(
-            `resource_type:video AND (${audioExpression})`
-          )
-          .sort_by("created_at", "desc")
-          .max_results(500)
-          .execute(),
-      ]);
-
-    const images = imageResult.resources.map((item: any) => ({
+    const images = (imageResult.resources || []).map((item: any) => ({
       id: item.asset_id,
       public_id: item.public_id,
       name: getFileName(item),
@@ -90,13 +91,10 @@ export async function GET() {
       bytes: item.bytes,
       created_at: item.created_at,
       folder: item.asset_folder || "",
-      collection: getCollection(
-        item.public_id,
-        item.asset_folder
-      ),
+      collection: getCollection(item.public_id, item.asset_folder),
     }));
 
-    const videos = videoResult.resources.map((item: any) => ({
+    const videos = videoItems.map((item: any) => ({
       id: item.asset_id,
       public_id: item.public_id,
       name: getFileName(item),
@@ -118,13 +116,10 @@ export async function GET() {
       bytes: item.bytes,
       created_at: item.created_at,
       folder: item.asset_folder || "",
-      collection: getCollection(
-        item.public_id,
-        item.asset_folder
-      ),
+      collection: getCollection(item.public_id, item.asset_folder),
     }));
 
-    const audios = audioResult.resources.map((item: any) => ({
+    const audios = audioItems.map((item: any) => ({
       id: item.asset_id,
       public_id: item.public_id,
       name: getFileName(item),
@@ -135,10 +130,7 @@ export async function GET() {
       bytes: item.bytes,
       created_at: item.created_at,
       folder: item.asset_folder || "",
-      collection: getCollection(
-        item.public_id,
-        item.asset_folder
-      ),
+      collection: getCollection(item.public_id, item.asset_folder),
     }));
 
     const media = [...images, ...videos, ...audios].sort(
