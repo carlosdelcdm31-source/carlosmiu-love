@@ -1,0 +1,22 @@
+
+"use client";
+
+import { initializeApp, getApps, getApp } from "firebase/app";
+import { getAuth } from "firebase/auth";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAvEL-TKgRfWrt6mJhiNOFwxiX-so-LlrI",
+  authDomain: "carlosmiulove.firebaseapp.com",
+  projectId: "carlosmiulove",
+  storageBucket: "carlosmiulove.firebasestorage.app",
+  messagingSenderId: "1054040301323",
+  appId: "1:1054040301323:web:3598c097c65dca4bae4c0e",
+};
+
+const app = getApps().length
+  ? getApp()
+  : initializeApp(firebaseConfig);
+
+export const auth = getAuth(app);
+
+export default app;
