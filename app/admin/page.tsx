@@ -1,24 +1,24 @@
 
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
 import {
-  LayoutDashboard,
   Image as ImageIcon,
   Video,
-  ShieldCheck,
-  CloudUpload,
+  Music,
+  Upload,
   LogOut,
-  Heart,
+  Languages,
   Crown,
-  UserRound,
-  Users,
+  Heart,
+  Folder,
   CheckCircle2,
-  AlertCircle,
-  Globe,
-  FolderOpen,
+  Loader2,
+  X,
+  FileImage,
+  LayoutDashboard,
 } from "lucide-react";
 
 import { auth } from "@/lib/firebase";
@@ -27,561 +27,648 @@ import AdminGuard from "./AdminGuard";
 
 type Language = "es" | "vi" | "en";
 type Collection = "Queen" | "King" | "Queen-King";
-type UploadState = "idle" | "uploading" | "success" | "error";
+type MediaType = "image" | "video" | "audio";
+
+const CLOUD_NAME = "fyosvefc";
+const UPLOAD_PRESET = "carlosmiu";
 
 const translations = {
   es: {
     dashboard: "Panel de administración",
-    welcome: "Nuestros recuerdos, nuestra historia. ❤️",
-    description: "Bienvenido al centro de administración de Carlos & Miu Love.",
-    session: "Sesión iniciada",
-    logout: "Cerrar sesión",
-    loggingOut: "Saliendo...",
-    collections: "Nuestras colecciones",
-    queenDesc: "Colección de Miu",
-    kingDesc: "Colección de Carlos",
-    coupleDesc: "Nuestra colección juntos",
-    library: "Biblioteca multimedia",
-    manage: "Gestionar contenido",
-    choose: "Selecciona dónde quieres guardar tus archivos.",
-    destination: "Guardar en esta colección",
-    photos: "Fotografías",
+    subtitle: "Gestiona vuestros recuerdos en un solo lugar.",
+    albums: "Álbumes",
+    upload: "Subir archivos",
+    selectAlbum: "Selecciona el álbum de destino",
+    queen: "Queen",
+    king: "King",
+    together: "Queen & King",
+    queenDesc: "Los recuerdos de Miu",
+    kingDesc: "Los recuerdos de Carlos",
+    togetherDesc: "Nuestros recuerdos juntos",
+    chooseFiles: "Seleccionar archivos",
+    dragFiles: "Selecciona fotos, vídeos o audios",
+    formats: "Puedes seleccionar varios archivos a la vez.",
+    images: "Fotos",
     videos: "Vídeos",
-    photoDesc: "Guarda imágenes de viajes, celebraciones y recuerdos.",
-    videoDesc: "Conserva vuestros vídeos y momentos especiales.",
-    selectPhoto: "Seleccionar fotografías",
-    selectVideo: "Seleccionar vídeos",
+    audios: "Audios",
+    destination: "Álbum de destino",
+    startUpload: "Subir archivos",
     uploading: "Subiendo archivos...",
-    available: "Disponible",
-    completed: "Completado",
-    progress: "Progreso de subida",
-    success: "Archivos subidos correctamente.",
-    error: "No se pudo completar la subida.",
-    imageError: "Error al subir fotografías. Comprueba Cloudinary.",
-    videoError: "Error al subir vídeos. Comprueba Cloudinary.",
-    private: "Acceso privado",
-    space: "Espacio privado",
-    footer: "Un lugar para guardar nuestra historia.",
+    success: "¡Archivos subidos correctamente!",
+    error: "No se pudieron subir algunos archivos.",
+    noFiles: "Primero selecciona uno o varios archivos.",
+    selected: "archivos seleccionados",
+    recent: "Última subida",
+    noPreview: "Todavía no has subido archivos.",
+    logout: "Cerrar sesión",
     language: "Idioma",
+    ready: "Listo para subir",
+    processing: "Procesando",
+    completed: "Completado",
+    remove: "Quitar archivos",
+    note: "Los archivos se guardan en Cloudinary dentro de la carpeta del álbum elegido.",
   },
   vi: {
     dashboard: "Bảng quản trị",
-    welcome: "Những kỷ niệm, câu chuyện của chúng ta. ❤️",
-    description: "Chào mừng đến với Carlos & Miu Love.",
-    session: "Đã đăng nhập",
-    logout: "Đăng xuất",
-    loggingOut: "Đang đăng xuất...",
-    collections: "Bộ sưu tập",
-    queenDesc: "Bộ sưu tập của Miu",
-    kingDesc: "Bộ sưu tập của Carlos",
-    coupleDesc: "Bộ sưu tập chung",
-    library: "Thư viện đa phương tiện",
-    manage: "Quản lý nội dung",
-    choose: "Chọn nơi bạn muốn lưu tệp.",
-    destination: "Lưu vào bộ sưu tập",
-    photos: "Hình ảnh",
+    subtitle: "Quản lý những kỷ niệm của hai chúng ta tại đây.",
+    albums: "Album",
+    upload: "Tải tệp lên",
+    selectAlbum: "Chọn album muốn lưu",
+    queen: "Queen",
+    king: "King",
+    together: "Queen & King",
+    queenDesc: "Kỷ niệm của Miu",
+    kingDesc: "Kỷ niệm của Carlos",
+    togetherDesc: "Kỷ niệm của chúng ta",
+    images: "Ảnh",
     videos: "Video",
-    photoDesc: "Lưu hình ảnh chuyến đi và kỷ niệm.",
-    videoDesc: "Lưu giữ video và khoảnh khắc đặc biệt.",
-    selectPhoto: "Chọn hình ảnh",
-    selectVideo: "Chọn video",
+    audios: "Âm thanh",
+    destination: "Album lưu trữ",
+    chooseFiles: "Chọn tệp",
+    dragFiles: "Chọn ảnh, video hoặc âm thanh",
+    formats: "Bạn có thể chọn nhiều tệp cùng lúc.",
+    startUpload: "Bắt đầu tải lên",
     uploading: "Đang tải tệp lên...",
-    available: "Sẵn sàng",
-    completed: "Hoàn tất",
-    progress: "Tiến trình tải lên",
-    success: "Tải tệp lên thành công.",
-    error: "Không thể tải tệp lên.",
-    imageError: "Lỗi tải hình ảnh. Kiểm tra Cloudinary.",
-    videoError: "Lỗi tải video. Kiểm tra Cloudinary.",
-    private: "Truy cập riêng tư",
-    space: "Không gian riêng tư",
-    footer: "Nơi lưu giữ câu chuyện của chúng ta.",
+    success: "Tải tệp lên thành công!",
+    error: "Không thể tải lên một số tệp.",
+    noFiles: "Vui lòng chọn ít nhất một tệp.",
+    selected: "tệp đã chọn",
+    recent: "Tệp tải lên gần nhất",
+    noPreview: "Bạn chưa tải tệp nào lên.",
+    logout: "Đăng xuất",
     language: "Ngôn ngữ",
+    ready: "Sẵn sàng tải lên",
+    processing: "Đang xử lý",
+    completed: "Hoàn tất",
+    remove: "Xóa danh sách",
+    note: "Tệp được lưu trên Cloudinary trong thư mục album đã chọn.",
   },
   en: {
-    dashboard: "Administration panel",
-    welcome: "Our memories, our story. ❤️",
-    description: "Welcome to Carlos & Miu Love.",
-    session: "Signed in",
-    logout: "Sign out",
-    loggingOut: "Signing out...",
-    collections: "Our collections",
-    queenDesc: "Miu's collection",
-    kingDesc: "Carlos's collection",
-    coupleDesc: "Our collection together",
-    library: "Media library",
-    manage: "Manage content",
-    choose: "Choose where you want to save your files.",
-    destination: "Save to this collection",
-    photos: "Photos",
+    dashboard: "Admin dashboard",
+    subtitle: "Manage your memories in one place.",
+    albums: "Albums",
+    upload: "Upload files",
+    selectAlbum: "Select destination album",
+    queen: "Queen",
+    king: "King",
+    together: "Queen & King",
+    queenDesc: "Miu's memories",
+    kingDesc: "Carlos's memories",
+    togetherDesc: "Our memories together",
+    images: "Photos",
     videos: "Videos",
-    photoDesc: "Save pictures from trips and celebrations.",
-    videoDesc: "Keep your videos and special moments.",
-    selectPhoto: "Select photos",
-    selectVideo: "Select videos",
+    audios: "Audio",
+    destination: "Destination album",
+    chooseFiles: "Choose files",
+    dragFiles: "Select photos, videos or audio",
+    formats: "You can select multiple files at once.",
+    startUpload: "Upload files",
     uploading: "Uploading files...",
-    available: "Available",
-    completed: "Completed",
-    progress: "Upload progress",
-    success: "Files uploaded successfully.",
-    error: "The upload could not be completed.",
-    imageError: "Photo upload failed. Check Cloudinary.",
-    videoError: "Video upload failed. Check Cloudinary.",
-    private: "Private access",
-    space: "Private space",
-    footer: "A place to keep our story.",
+    success: "Files uploaded successfully!",
+    error: "Some files could not be uploaded.",
+    noFiles: "Please select one or more files first.",
+    selected: "files selected",
+    recent: "Latest upload",
+    noPreview: "You haven't uploaded any files yet.",
+    logout: "Log out",
     language: "Language",
+    ready: "Ready to upload",
+    processing: "Processing",
+    completed: "Completed",
+    remove: "Clear selection",
+    note: "Files are saved in Cloudinary inside the selected album folder.",
   },
 };
 
-export default function AdminPage() {
-  const { language, setLanguage } = useLanguage();
+function AdminContent() {
   const router = useRouter();
+  const { language, setLanguage } = useLanguage();
   const t = translations[language as Language] || translations.es;
 
-  const photoInputRef = useRef<HTMLInputElement>(null);
-  const videoInputRef = useRef<HTMLInputElement>(null);
-
   const [collection, setCollection] = useState<Collection>("Queen-King");
-  const [loadingPhoto, setLoadingPhoto] = useState(false);
-  const [loadingVideo, setLoadingVideo] = useState(false);
-  const [photoProgress, setPhotoProgress] = useState(0);
-  const [videoProgress, setVideoProgress] = useState(0);
-  const [photoState, setPhotoState] = useState<UploadState>("idle");
-  const [videoState, setVideoState] = useState<UploadState>("idle");
-  const [imageUrl, setImageUrl] = useState("");
-  const [videoUrl, setVideoUrl] = useState("");
-  const [loggingOut, setLoggingOut] = useState(false);
-  const [uploadMessage, setUploadMessage] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [lastUpload, setLastUpload] = useState<{
+    url: string;
+    type: MediaType;
+    name: string;
+  } | null>(null);
 
-  const account = auth.currentUser?.email || "Cuenta autorizada";
+  const fileInput = useRef<HTMLInputElement>(null);
 
-  async function uploadFiles(
-    files: FileList | null,
-    type: "image" | "video"
-  ) {
-    if (!files || files.length === 0) return;
+  const albums: {
+    id: Collection;
+    title: string;
+    description: string;
+    icon: typeof Crown;
+  }[] = [
+    {
+      id: "Queen",
+      title: t.queen,
+      description: t.queenDesc,
+      icon: Crown,
+    },
+    {
+      id: "King",
+      title: t.king,
+      description: t.kingDesc,
+      icon: Crown,
+    },
+    {
+      id: "Queen-King",
+      title: t.together,
+      description: t.togetherDesc,
+      icon: Heart,
+    },
+  ];
 
-    const selectedFiles = Array.from(files);
-    const destination = collection;
+  function handleFiles(event: ChangeEvent<HTMLInputElement>) {
+    const selected = Array.from(event.target.files || []);
+    setFiles((previous) => [...previous, ...selected]);
+    setMessage("");
+    setError("");
 
-    const setLoading = type === "image" ? setLoadingPhoto : setLoadingVideo;
-    const setProgress = type === "image" ? setPhotoProgress : setVideoProgress;
-    const setState = type === "image" ? setPhotoState : setVideoState;
-    const setUrl = type === "image" ? setImageUrl : setVideoUrl;
+    // Permite volver a seleccionar el mismo archivo.
+    event.target.value = "";
+  }
 
-    setLoading(true);
-    setState("uploading");
+  function removeFiles() {
+    setFiles([]);
+    setMessage("");
+    setError("");
+  }
+
+  function getMediaType(file: File): MediaType {
+    if (file.type.startsWith("video/")) return "video";
+    if (file.type.startsWith("audio/")) return "audio";
+    return "image";
+  }
+
+  async function uploadFiles() {
+    if (files.length === 0) {
+      setError(t.noFiles);
+      return;
+    }
+
+    setUploading(true);
     setProgress(0);
-    setUploadMessage("");
+    setMessage("");
+    setError("");
 
-    try {
-      for (let i = 0; i < selectedFiles.length; i++) {
-        const data = new FormData();
+    let completed = 0;
+    let failed = 0;
+    let latest: typeof lastUpload = null;
 
-        data.append("file", selectedFiles[i]);
-        data.append("upload_preset", "carlosmiu");
-        data.append("folder", destination);
+    for (const file of files) {
+      try {
+        const formData = new FormData();
+        formData.append("file", file);
+        formData.append("upload_preset", UPLOAD_PRESET);
+        formData.append("folder", collection);
 
         const response = await fetch(
-          `https://api.cloudinary.com/v1_1/fyosvefc/${type}/upload`,
+          `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/auto/upload`,
           {
             method: "POST",
-            body: data,
+            body: formData,
           }
         );
 
         if (!response.ok) {
-          const details = await response.text();
-          console.error("Cloudinary:", details);
           throw new Error("Upload failed");
         }
 
         const result = await response.json();
-        setUrl(result.secure_url);
 
-        setProgress(
-          Math.round(((i + 1) / selectedFiles.length) * 100)
-        );
+        latest = {
+          url: result.secure_url,
+          type: getMediaType(file),
+          name: file.name,
+        };
+
+        completed++;
+      } catch {
+        failed++;
       }
 
-      setState("success");
-      setUploadMessage(
-        `${selectedFiles.length} archivo(s): ${t.success}`
+      setProgress(
+        Math.round(((completed + failed) / files.length) * 100)
       );
-    } catch (error) {
-      console.error(error);
-      setState("error");
-      setProgress(0);
-      setUploadMessage(
-        type === "image" ? t.imageError : t.videoError
-      );
-    } finally {
-      setLoading(false);
+    }
+
+    setUploading(false);
+    setFiles([]);
+
+    if (latest) {
+      setLastUpload(latest);
+    }
+
+    if (failed === 0) {
+      setMessage(t.success);
+    } else {
+      setError(`${t.error} (${failed})`);
     }
   }
 
   async function handleLogout() {
-    setLoggingOut(true);
     try {
       await signOut(auth);
       router.replace("/admin/login");
-    } catch (error) {
-      console.error(error);
-      setLoggingOut(false);
+    } catch {
+      setError("No se pudo cerrar la sesión.");
     }
   }
 
-  function UploadCard({
-    title,
-    description,
-    icon,
-    loading,
-    progress,
-    state,
-    onClick,
-    preview,
-    type,
-  }: {
-    title: string;
-    description: string;
-    icon: ReactNode;
-    loading: boolean;
-    progress: number;
-    state: UploadState;
-    onClick: () => void;
-    preview: string;
-    type: "image" | "video";
-  }) {
-    return (
-      <section className="overflow-hidden rounded-3xl border border-white/10 bg-[#151525] shadow-2xl">
-        <div className="p-6 sm:p-8">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-pink-500/15 text-pink-400">
-                {icon}
-              </div>
-              <h3 className="text-xl font-bold text-white">{title}</h3>
-              <p className="mt-2 text-sm leading-6 text-gray-400">
-                {description}
-              </p>
-            </div>
+  const totalSize = files.reduce((total, file) => total + file.size, 0);
 
-            <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-gray-300">
-              {loading
-                ? t.uploading
-                : state === "success"
-                ? t.completed
-                : t.available}
-            </span>
-          </div>
-
-          <button
-            onClick={onClick}
-            disabled={loading}
-            className="mt-7 flex w-full items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 px-5 py-4 font-bold text-white shadow-lg transition hover:brightness-110 disabled:opacity-50"
-          >
-            <CloudUpload size={21} />
-            {loading
-              ? t.uploading
-              : type === "image"
-              ? t.selectPhoto
-              : t.selectVideo}
-          </button>
-
-          {(loading || progress > 0) && (
-            <div className="mt-5">
-              <div className="mb-2 flex justify-between text-xs text-gray-400">
-                <span>{t.progress}</span>
-                <span>{progress}%</span>
-              </div>
-              <div className="h-2 overflow-hidden rounded-full bg-white/10">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-pink-500 to-rose-400 transition-all duration-300"
-                  style={{ width: `${progress}%` }}
-                />
-              </div>
-            </div>
-          )}
-
-          {state === "success" && (
-            <p className="mt-4 flex items-center gap-2 text-sm text-green-400">
-              <CheckCircle2 size={17} />
-              {t.success}
-            </p>
-          )}
-
-          {state === "error" && (
-            <p className="mt-4 flex items-center gap-2 text-sm text-red-400">
-              <AlertCircle size={17} />
-              {t.error}
-            </p>
-          )}
-
-          {preview && type === "image" && (
-            <img
-              src={preview}
-              alt="Vista previa"
-              className="mt-6 max-h-72 w-full rounded-2xl object-cover"
-            />
-          )}
-
-          {preview && type === "video" && (
-            <video
-              controls
-              playsInline
-              src={preview}
-              className="mt-6 max-h-72 w-full rounded-2xl bg-black"
-            />
-          )}
-        </div>
-      </section>
-    );
+  function formatSize(bytes: number) {
+    if (bytes < 1024 * 1024) {
+      return `${(bytes / 1024).toFixed(1)} KB`;
+    }
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   }
 
   return (
-    <AdminGuard>
-      <main className="min-h-screen bg-[#090914] text-white">
-        <div className="flex min-h-screen">
-          <aside className="hidden w-72 shrink-0 border-r border-white/10 bg-[#10101e] p-7 lg:flex lg:flex-col">
-            <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-pink-500 text-white">
-                <Heart size={25} fill="white" />
-              </div>
-              <div>
-                <h2 className="font-bold">Carlos & Miu</h2>
-                <p className="text-xs text-gray-500">LOVE ADMINISTRATION</p>
-              </div>
+    <main className="min-h-screen bg-[#09090f] text-white">
+      <div className="mx-auto flex min-h-screen max-w-[1500px]">
+        <aside className="hidden w-64 shrink-0 border-r border-white/10 bg-[#0e0e17] p-6 md:flex md:flex-col">
+          <div className="mb-12 flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-pink-500/15 text-pink-300">
+              <Heart size={23} />
             </div>
-
-            <div className="mt-12">
-              <p className="mb-4 text-xs font-bold uppercase tracking-[0.2em] text-gray-500">
-                Principal
-              </p>
-              <div className="flex items-center gap-3 rounded-xl bg-pink-500/15 px-4 py-4 text-pink-400">
-                <LayoutDashboard size={20} />
-                <span className="font-semibold">{t.dashboard}</span>
-              </div>
-            </div>
-
-            <div className="mt-10">
-              <p className="mb-4 text-xs font-bold uppercase tracking-[0.2em] text-gray-500">
-                {t.collections}
-              </p>
-              <div className="space-y-4 text-gray-400">
-                <div className="flex items-center gap-3"><Crown size={19} /> Queen</div>
-                <div className="flex items-center gap-3"><UserRound size={19} /> King</div>
-                <div className="flex items-center gap-3"><Users size={19} /> Queen & King</div>
-              </div>
-            </div>
-
-            <div className="mt-auto rounded-2xl border border-white/10 bg-white/5 p-4">
-              <div className="flex items-center gap-2 text-pink-400">
-                <ShieldCheck size={19} />
-                <span className="text-sm font-semibold">{t.private}</span>
-              </div>
-              <p className="mt-2 break-all text-xs text-gray-500">{account}</p>
-            </div>
-          </aside>
-
-          <div className="min-w-0 flex-1">
-            <header className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 px-5 py-5 sm:px-9">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-pink-400">
-                  Carlos & Miu Love
-                </p>
-                <h1 className="mt-1 text-xl font-bold sm:text-2xl">
-                  {t.dashboard}
-                </h1>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2">
-                  <Globe size={17} className="text-pink-400" />
-                  <span className="text-xs text-gray-400">{t.language}</span>
-                  <select
-                    value={language}
-                    onChange={(e) => setLanguage(e.target.value as Language)}
-                    className="bg-transparent text-sm text-white outline-none"
-                    aria-label={t.language}
-                  >
-                    <option className="bg-[#151525]" value="es">🇪🇸 ES</option>
-                    <option className="bg-[#151525]" value="vi">🇻🇳 VI</option>
-                    <option className="bg-[#151525]" value="en">🇬🇧 EN</option>
-                  </select>
-                </div>
-
-                <button
-                  onClick={handleLogout}
-                  disabled={loggingOut}
-                  className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-gray-300 transition hover:border-pink-500/50 hover:text-white disabled:opacity-50"
-                >
-                  <LogOut size={18} />
-                  {loggingOut ? t.loggingOut : t.logout}
-                </button>
-              </div>
-            </header>
-
-            <div className="mx-auto max-w-7xl p-5 sm:p-9">
-              <section className="relative overflow-hidden rounded-3xl border border-pink-400/20 bg-gradient-to-br from-[#29152e] via-[#20172e] to-[#111323] p-7 shadow-2xl sm:p-10">
-                <div className="pointer-events-none absolute -right-10 -top-20 h-64 w-64 rounded-full bg-pink-500/20 blur-3xl" />
-                <div className="relative">
-                  <span className="text-sm font-semibold uppercase tracking-[0.2em] text-pink-300">
-                    {t.space}
-                  </span>
-                  <h2 className="mt-4 max-w-2xl text-3xl font-bold leading-tight sm:text-5xl">
-                    {t.welcome}
-                  </h2>
-                  <p className="mt-4 max-w-xl text-sm leading-7 text-gray-300 sm:text-base">
-                    {t.description}
-                  </p>
-                  <div className="mt-6 flex items-center gap-2 text-sm text-gray-300">
-                    <ShieldCheck size={18} className="text-green-400" />
-                    {t.session}: {account}
-                  </div>
-                </div>
-              </section>
-
-              <section className="mt-10">
-                <p className="text-xs font-bold uppercase tracking-[0.2em] text-pink-400">
-                  {t.collections}
-                </p>
-
-                <div className="mt-5 grid gap-4 sm:grid-cols-3">
-                  <button
-                    onClick={() => setCollection("Queen")}
-                    className={`rounded-2xl border p-5 text-left transition ${
-                      collection === "Queen"
-                        ? "border-pink-400 bg-pink-500/15"
-                        : "border-white/10 bg-[#151525]"
-                    }`}
-                  >
-                    <Crown className="text-pink-400" size={27} />
-                    <h3 className="mt-4 font-bold">Queen</h3>
-                    <p className="mt-1 text-sm text-gray-400">{t.queenDesc}</p>
-                  </button>
-
-                  <button
-                    onClick={() => setCollection("King")}
-                    className={`rounded-2xl border p-5 text-left transition ${
-                      collection === "King"
-                        ? "border-blue-400 bg-blue-500/15"
-                        : "border-white/10 bg-[#151525]"
-                    }`}
-                  >
-                    <UserRound className="text-blue-400" size={27} />
-                    <h3 className="mt-4 font-bold">King</h3>
-                    <p className="mt-1 text-sm text-gray-400">{t.kingDesc}</p>
-                  </button>
-
-                  <button
-                    onClick={() => setCollection("Queen-King")}
-                    className={`rounded-2xl border p-5 text-left transition ${
-                      collection === "Queen-King"
-                        ? "border-purple-400 bg-purple-500/15"
-                        : "border-white/10 bg-[#151525]"
-                    }`}
-                  >
-                    <Heart className="text-purple-400" size={27} />
-                    <h3 className="mt-4 font-bold">Queen & King</h3>
-                    <p className="mt-1 text-sm text-gray-400">{t.coupleDesc}</p>
-                  </button>
-                </div>
-              </section>
-
-              <section className="mt-10">
-                <div className="mb-6">
-                  <p className="text-xs font-bold uppercase tracking-[0.2em] text-pink-400">
-                    {t.library}
-                  </p>
-                  <h2 className="mt-2 text-2xl font-bold">{t.manage}</h2>
-                  <p className="mt-2 text-sm text-gray-400">{t.choose}</p>
-                </div>
-
-                <div className="mb-6 rounded-2xl border border-pink-400/20 bg-[#151525] p-5">
-                  <label className="mb-3 flex items-center gap-2 text-sm font-semibold text-gray-200">
-                    <FolderOpen size={19} className="text-pink-400" />
-                    {t.destination}
-                  </label>
-                  <select
-                    value={collection}
-                    onChange={(e) => setCollection(e.target.value as Collection)}
-                    className="w-full rounded-xl border border-white/10 bg-[#090914] p-4 text-white outline-none focus:border-pink-500"
-                  >
-                    <option value="Queen">👑 Queen — {t.queenDesc}</option>
-                    <option value="King">👑 King — {t.kingDesc}</option>
-                    <option value="Queen-King">❤️ Queen & King — {t.coupleDesc}</option>
-                  </select>
-                </div>
-
-                <input
-                  ref={photoInputRef}
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  hidden
-                  onChange={(e) => {
-                    void uploadFiles(e.target.files, "image");
-                    e.currentTarget.value = "";
-                  }}
-                />
-
-                <input
-                  ref={videoInputRef}
-                  type="file"
-                  accept="video/*"
-                  multiple
-                  hidden
-                  onChange={(e) => {
-                    void uploadFiles(e.target.files, "video");
-                    e.currentTarget.value = "";
-                  }}
-                />
-
-                <div className="grid gap-6 xl:grid-cols-2">
-                  <UploadCard
-                    title={t.photos}
-                    description={t.photoDesc}
-                    icon={<ImageIcon size={27} />}
-                    loading={loadingPhoto}
-                    progress={photoProgress}
-                    state={photoState}
-                    onClick={() => photoInputRef.current?.click()}
-                    preview={imageUrl}
-                    type="image"
-                  />
-
-                  <UploadCard
-                    title={t.videos}
-                    description={t.videoDesc}
-                    icon={<Video size={27} />}
-                    loading={loadingVideo}
-                    progress={videoProgress}
-                    state={videoState}
-                    onClick={() => videoInputRef.current?.click()}
-                    preview={videoUrl}
-                    type="video"
-                  />
-                </div>
-
-                {uploadMessage && (
-                  <p className="mt-5 rounded-xl border border-white/10 bg-white/5 p-4 text-sm text-gray-200">
-                    {uploadMessage}
-                  </p>
-                )}
-              </section>
-
-              <footer className="mt-12 border-t border-white/10 py-7 text-center">
-                <div className="flex items-center justify-center gap-2 text-pink-400">
-                  <Heart size={17} fill="currentColor" />
-                  <span className="text-sm font-semibold">Carlos & Miu Love</span>
-                </div>
-                <p className="mt-2 text-xs text-gray-500">{t.footer}</p>
-              </footer>
+            <div>
+              <p className="font-semibold tracking-wide">Carlos & Miu</p>
+              <p className="text-xs text-white/40">Private memories</p>
             </div>
           </div>
-        </div>
-      </main>
+
+          <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-white/35">
+            {t.dashboard}
+          </p>
+
+          <div className="flex items-center gap-3 rounded-xl bg-pink-500/10 px-4 py-3 text-pink-200">
+            <LayoutDashboard size={18} />
+            <span className="text-sm">{t.dashboard}</span>
+          </div>
+
+          <div className="mt-8">
+            <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-white/35">
+              {t.albums}
+            </p>
+            <div className="space-y-2">
+              {albums.map((album) => {
+                const Icon = album.icon;
+                return (
+                  <button
+                    key={album.id}
+                    onClick={() => setCollection(album.id)}
+                    className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm transition ${
+                      collection === album.id
+                        ? "bg-white/10 text-white"
+                        : "text-white/50 hover:bg-white/5 hover:text-white"
+                    }`}
+                  >
+                    <Icon size={17} />
+                    {album.title}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="mt-auto border-t border-white/10 pt-5">
+            <button
+              onClick={handleLogout}
+              className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm text-white/50 transition hover:bg-red-500/10 hover:text-red-300"
+            >
+              <LogOut size={18} />
+              {t.logout}
+            </button>
+          </div>
+        </aside>
+
+        <section className="min-w-0 flex-1 p-4 sm:p-7 lg:p-10">
+          <header className="mb-9 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div className="mb-2 flex items-center gap-2 text-sm text-pink-300">
+                <Heart size={15} />
+                Carlos & Miu Love
+              </div>
+              <h1 className="text-2xl font-semibold sm:text-3xl">
+                {t.dashboard}
+              </h1>
+              <p className="mt-2 text-sm text-white/45">{t.subtitle}</p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Languages size={17} className="text-white/50" />
+              <select
+                value={language}
+                onChange={(event) =>
+                  setLanguage(event.target.value as Language)
+                }
+                className="rounded-xl border border-white/10 bg-[#171722] px-3 py-2.5 text-sm text-white outline-none"
+                aria-label={t.language}
+              >
+                <option value="es">Español</option>
+                <option value="vi">Tiếng Việt</option>
+                <option value="en">English</option>
+              </select>
+
+              <button
+                onClick={handleLogout}
+                className="rounded-xl border border-white/10 p-2.5 text-white/60 hover:bg-white/10 md:hidden"
+                aria-label={t.logout}
+              >
+                <LogOut size={18} />
+              </button>
+            </div>
+          </header>
+
+          <div className="mb-9">
+            <div className="mb-4 flex items-center gap-2">
+              <Folder size={18} className="text-pink-300" />
+              <h2 className="font-semibold">{t.albums}</h2>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {albums.map((album) => {
+                const Icon = album.icon;
+                const active = collection === album.id;
+
+                return (
+                  <button
+                    key={album.id}
+                    onClick={() => setCollection(album.id)}
+                    className={`rounded-2xl border p-5 text-left transition ${
+                      active
+                        ? "border-pink-400/50 bg-pink-500/10"
+                        : "border-white/10 bg-white/[0.03] hover:border-white/25"
+                    }`}
+                  >
+                    <div className="mb-5 flex items-center justify-between">
+                      <div
+                        className={`flex h-11 w-11 items-center justify-center rounded-xl ${
+                          active
+                            ? "bg-pink-500/20 text-pink-200"
+                            : "bg-white/10 text-white/60"
+                        }`}
+                      >
+                        <Icon size={21} />
+                      </div>
+                      {active && (
+                        <CheckCircle2
+                          size={19}
+                          className="text-pink-300"
+                        />
+                      )}
+                    </div>
+                    <h3 className="text-lg font-semibold">{album.title}</h3>
+                    <p className="mt-1 text-sm text-white/45">
+                      {album.description}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="rounded-3xl border border-white/10 bg-[#11111b] p-5 sm:p-7">
+            <div className="mb-6">
+              <div className="mb-2 flex items-center gap-2 text-pink-300">
+                <Upload size={19} />
+                <span className="text-sm font-medium">{t.upload}</span>
+              </div>
+              <h2 className="text-xl font-semibold">{t.selectAlbum}</h2>
+              <p className="mt-2 text-sm text-white/45">
+                {t.note}
+              </p>
+            </div>
+
+            <label className="mb-5 block text-sm text-white/65">
+              {t.destination}
+              <select
+                value={collection}
+                onChange={(event) =>
+                  setCollection(event.target.value as Collection)
+                }
+                className="mt-2 w-full rounded-xl border border-white/10 bg-[#1a1a27] px-4 py-3 text-white outline-none focus:border-pink-400/60"
+              >
+                <option value="Queen">Queen</option>
+                <option value="King">King</option>
+                <option value="Queen-King">Queen & King</option>
+              </select>
+            </label>
+
+            <input
+              ref={fileInput}
+              type="file"
+              multiple
+              accept="image/*,video/*,audio/*"
+              onChange={handleFiles}
+              className="hidden"
+            />
+
+            <button
+              type="button"
+              onClick={() => fileInput.current?.click()}
+              disabled={uploading}
+              className="flex min-h-48 w-full flex-col items-center justify-center rounded-2xl border border-dashed border-pink-300/30 bg-pink-500/[0.04] px-5 text-center transition hover:border-pink-300/70 hover:bg-pink-500/[0.08] disabled:opacity-50"
+            >
+              <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-pink-500/15 text-pink-200">
+                <Upload size={25} />
+              </div>
+              <span className="font-medium">{t.dragFiles}</span>
+              <span className="mt-2 text-sm text-white/40">
+                {t.formats}
+              </span>
+              <span className="mt-4 rounded-xl bg-white/10 px-4 py-2 text-sm text-white">
+                {t.chooseFiles}
+              </span>
+            </button>
+
+            <div className="mt-5 grid grid-cols-3 gap-3">
+              <div className="rounded-xl bg-white/[0.04] p-3 text-center">
+                <ImageIcon className="mx-auto mb-2 text-pink-300" size={20} />
+                <p className="text-xs text-white/60">{t.images}</p>
+              </div>
+              <div className="rounded-xl bg-white/[0.04] p-3 text-center">
+                <Video className="mx-auto mb-2 text-pink-300" size={20} />
+                <p className="text-xs text-white/60">{t.videos}</p>
+              </div>
+              <div className="rounded-xl bg-white/[0.04] p-3 text-center">
+                <Music className="mx-auto mb-2 text-pink-300" size={20} />
+                <p className="text-xs text-white/60">{t.audios}</p>
+              </div>
+            </div>
+
+            {files.length > 0 && (
+              <div className="mt-6 rounded-2xl border border-white/10 bg-black/20 p-4">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="font-medium">
+                      {files.length} {t.selected}
+                    </p>
+                    <p className="mt-1 text-xs text-white/40">
+                      {formatSize(totalSize)}
+                    </p>
+                  </div>
+                  <button
+                    onClick={removeFiles}
+                    disabled={uploading}
+                    className="flex items-center gap-2 text-xs text-white/45 hover:text-red-300 disabled:opacity-40"
+                  >
+                    <X size={15} />
+                    {t.remove}
+                  </button>
+                </div>
+
+                <div className="max-h-52 space-y-2 overflow-y-auto">
+                  {files.map((file, index) => {
+                    const type = getMediaType(file);
+                    const Icon =
+                      type === "image"
+                        ? ImageIcon
+                        : type === "video"
+                          ? Video
+                          : Music;
+
+                    return (
+                      <div
+                        key={`${file.name}-${index}`}
+                        className="flex items-center gap-3 rounded-xl bg-white/[0.04] p-3"
+                      >
+                        <Icon size={18} className="shrink-0 text-pink-300" />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm">{file.name}</p>
+                          <p className="text-xs text-white/35">
+                            {formatSize(file.size)}
+                          </p>
+                        </div>
+                        <FileImage
+                          size={16}
+                          className="shrink-0 text-white/25"
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {uploading && (
+              <div className="mt-5">
+                <div className="mb-2 flex items-center justify-between text-sm">
+                  <span className="flex items-center gap-2 text-white/70">
+                    <Loader2 size={16} className="animate-spin" />
+                    {t.uploading}
+                  </span>
+                  <span className="text-pink-300">{progress}%</span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className="h-full rounded-full bg-pink-400 transition-all"
+                    style={{ width: `${progress}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {message && (
+              <div className="mt-5 flex items-center gap-2 rounded-xl border border-green-400/20 bg-green-400/10 p-3 text-sm text-green-300">
+                <CheckCircle2 size={18} />
+                {message}
+              </div>
+            )}
+
+            {error && (
+              <div className="mt-5 rounded-xl border border-red-400/20 bg-red-400/10 p-3 text-sm text-red-300">
+                {error}
+              </div>
+            )}
+
+            <button
+              onClick={uploadFiles}
+              disabled={uploading || files.length === 0}
+              className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-pink-500 px-5 py-4 font-semibold text-white transition hover:bg-pink-400 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {uploading ? (
+                <>
+                  <Loader2 size={18} className="animate-spin" />
+                  {t.uploading}
+                </>
+              ) : (
+                <>
+                  <Upload size={18} />
+                  {t.startUpload}
+                </>
+              )}
+            </button>
+          </div>
+
+          <div className="mt-7">
+            <h2 className="mb-4 flex items-center gap-2 font-semibold">
+              <CheckCircle2 size={18} className="text-pink-300" />
+              {t.recent}
+            </h2>
+
+            {lastUpload ? (
+              <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                {lastUpload.type === "image" ? (
+                  <img
+                    src={lastUpload.url}
+                    alt={lastUpload.name}
+                    className="h-20 w-20 rounded-xl object-cover"
+                  />
+                ) : lastUpload.type === "video" ? (
+                  <video
+                    src={lastUpload.url}
+                    controls
+                    className="h-20 w-32 rounded-xl bg-black object-cover"
+                  />
+                ) : (
+                  <div className="flex h-20 w-20 items-center justify-center rounded-xl bg-pink-500/10 text-pink-300">
+                    <Music size={28} />
+                  </div>
+                )}
+
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium">{lastUpload.name}</p>
+                  <p className="mt-1 text-xs text-white/40">
+                    {collection}
+                  </p>
+                  {lastUpload.type === "audio" && (
+                    <audio
+                      controls
+                      src={lastUpload.url}
+                      className="mt-3 max-w-full"
+                    />
+                  )}
+                </div>
+              </div>
+            ) : (
+              <p className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 text-sm text-white/40">
+                {t.noPreview}
+              </p>
+            )}
+          </div>
+
+          <footer className="py-8 text-center text-xs text-white/25">
+            Made with <span className="text-pink-400">♥</span> for Carlos & Miu
+          </footer>
+        </section>
+      </div>
+    </main>
+  );
+}
+
+export default function AdminPage() {
+  return (
+    <AdminGuard>
+      <AdminContent />
     </AdminGuard>
   );
 }
