@@ -1,33 +1,33 @@
+
 import { NextResponse } from "next/server";
-import cloudinary from "@/lib/cloudinary";
+import { getCloudinary } from "@/lib/cloudinary";
 
 export async function GET() {
   try {
+    const cloudinary = getCloudinary();
+
     const result = await cloudinary.search
       .expression("resource_type:image")
       .sort_by("created_at", "desc")
       .max_results(100)
       .execute();
 
-    const images = result.resources.map((image: any) => ({
-      id: image.asset_id,
-      public_id: image.public_id,
+    const images = result.resources.map((image: any) => {
+      const parts = image.public_id.split("/");
+      const folder = parts.length > 1 ? parts[0] : "Unsorted";
 
-      url: image.secure_url,
-
-      width: image.width,
-      height: image.height,
-      format: image.format,
-      bytes: image.bytes,
-
-      created_at: image.created_at,
-
-      // Preparado para la FASE 7
-      title: "",
-      place: "",
-      date: "",
-      description: "",
-    }));
+      return {
+        id: image.asset_id,
+        public_id: image.public_id,
+        url: image.secure_url,
+        width: image.width,
+        height: image.height,
+        format: image.format,
+        bytes: image.bytes,
+        created_at: image.created_at,
+        collection: folder,
+      };
+    });
 
     return NextResponse.json(images, {
       headers: {
@@ -38,12 +38,8 @@ export async function GET() {
     console.error("Cloudinary Images:", error);
 
     return NextResponse.json(
-      {
-        error: "No se pudieron cargar las imágenes.",
-      },
-      {
-        status: 500,
-      }
+      { error: "No se pudieron cargar las imágenes." },
+      { status: 500 }
     );
   }
 }
