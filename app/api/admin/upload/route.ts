@@ -1,3 +1,4 @@
+
 import { NextResponse } from "next/server";
 import { getCloudinary } from "@/lib/cloudinary";
 import { adminAuth } from "@/lib/firebase-admin";
@@ -40,22 +41,32 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await request.json();
+    const body: unknown = await request.json();
 
-    const mediaType = body?.mediaType;
-    const collection = body?.collection;
-    const extension = body?.extension;
+    if (!body || typeof body !== "object") {
+      return NextResponse.json(
+        { success: false, error: "Datos no válidos." },
+        { status: 400 }
+      );
+    }
+
+    const data = body as Record<string, unknown>;
+    const rawMediaType = data.mediaType;
+    const collection = data.collection;
+    const extension = data.extension;
 
     if (
-      mediaType !== "image" &&
-      mediaType !== "video" &&
-      mediaType !== "audio"
+      rawMediaType !== "image" &&
+      rawMediaType !== "video" &&
+      rawMediaType !== "audio"
     ) {
       return NextResponse.json(
         { success: false, error: "Tipo de archivo no válido." },
         { status: 400 }
       );
     }
+
+    const mediaType: MediaType = rawMediaType;
 
     if (
       collection !== "Queen" &&
@@ -75,7 +86,9 @@ export async function POST(request: Request) {
       );
     }
 
-    const normalizedExtension = extension.toLowerCase().replace(/^\./, "");
+    const normalizedExtension = extension
+      .toLowerCase()
+      .replace(/^\./, "");
 
     if (!ALLOWED_FORMATS[mediaType].includes(normalizedExtension)) {
       return NextResponse.json(
@@ -103,30 +116,37 @@ export async function POST(request: Request) {
     const timestamp = Math.floor(Date.now() / 1000);
     const folder = collection;
 
-    // Debe coincidir exactamente con los parámetros enviados por page.tsx.
     const signature = cloudinary.utils.api_sign_request(
       { timestamp, folder },
       apiSecret
     );
 
-    return NextResponse.json({
-      success: true,
-      cloudName,
-      apiKey,
-      timestamp,
-      folder,
-      signature,
-      resourceType: mediaType === "image" ? "image" : "video",
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        cloudName,
+        apiKey,
+        timestamp,
+        folder,
+        signature,
+        resourceType: mediaType === "image" ? "image" : "video",
+      },
+      {
+        headers: {
+          "Cache-Control": "no-store, max-age=0",
+        },
+      }
+    );
   } catch (error) {
     console.error("Upload signature error:", error);
 
     return NextResponse.json(
       {
         success: false,
-        error: error instanceof Error
-          ? error.message
-          : "No se pudo preparar la subida.",
+        error:
+          error instanceof Error
+            ? error.message
+            : "No se pudo preparar la subida.",
       },
       { status: 500 }
     );
